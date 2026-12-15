@@ -1,77 +1,19 @@
 package proxy
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
 )
 
-func buildOutboundVmess(node string) (map[string]interface{}, error) {
-	raw := strings.TrimPrefix(node, "vmess://")
-	decoded, err := decodeBase64String(strings.TrimSpace(raw))
+func buildOutboundVmess(src string) (map[string]interface{}, error) {
+	node, err := ParseVMessURI(src)
 	if err != nil {
-		return nil, fmt.Errorf("vmess 解析失败: %v", err)
+		return nil, err
 	}
-	var v struct {
-		Add  string `json:"add"`
-		Port string `json:"port"`
-		ID   string `json:"id"`
-		Net  string `json:"net"`
-		Type string `json:"type"`
-		Host string `json:"host"`
-		Path string `json:"path"`
-		TLS  string `json:"tls"`
-		Sni  string `json:"sni"`
-		Alpn string `json:"alpn"`
-	}
-	if err := json.Unmarshal(decoded, &v); err != nil {
-		return nil, fmt.Errorf("vmess 配置解析失败: %v", err)
-	}
-	p, _ := strconv.Atoi(v.Port)
-	out := map[string]interface{}{
-		"protocol": "vmess",
-		"tag":      "proxy-out",
-		"settings": map[string]interface{}{
-			"vnext": []interface{}{
-				map[string]interface{}{
-					"address": v.Add,
-					"port":    p,
-					"users": []interface{}{
-						map[string]interface{}{
-							"id":       v.ID,
-							"security": "auto",
-						},
-					},
-				},
-			},
-		},
-	}
-	stream := map[string]interface{}{}
-	if v.TLS == "tls" {
-		stream["security"] = "tls"
-		if v.Sni != "" {
-			stream["tlsSettings"] = map[string]interface{}{"serverName": v.Sni}
-		}
-	}
-	if v.Net == "ws" {
-		stream["network"] = "ws"
-		ws := map[string]interface{}{}
-		if v.Path != "" {
-			ws["path"] = v.Path
-		}
-		if v.Host != "" {
-			ws["headers"] = map[string]interface{}{"Host": v.Host}
-		}
-		if len(ws) > 0 {
-			stream["wsSettings"] = ws
-		}
-	}
-	if len(stream) > 0 {
-		out["streamSettings"] = stream
-	}
-	return out, nil
+	out, _, err := buildOutboundFromClashVmess(node)
+	return out, err
 }
 
 func buildOutboundVless(node string) (map[string]interface{}, error) {

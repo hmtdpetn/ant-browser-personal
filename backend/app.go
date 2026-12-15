@@ -39,6 +39,8 @@ type App struct {
 
 	forceQuit              bool
 	quitMode               quitMode
+	proxyCatalogMu         sync.Mutex
+	proxyProbeMu           sync.Mutex
 	maintenanceMu          sync.Mutex
 	bridgeMu               sync.Mutex
 	profileBridgeRefs      map[string]profileProxyBridgeRef

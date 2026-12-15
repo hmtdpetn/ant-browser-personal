@@ -80,8 +80,8 @@ func setBadgeIconForProcessWindows(targetPIDs map[uint32]struct{}, iconPath stri
 		count     int
 	}
 	state := &enumState{pids: targetPIDs, largeIcon: largeIcon, smallIcon: smallIcon}
-	callback := windows.NewCallback(func(hwnd uintptr, lparam uintptr) uintptr {
-		state := (*enumState)(unsafe.Pointer(lparam))
+	// EnumWindows is synchronous. Keep the parameter typed across the callback.
+	callback := windows.NewCallback(func(hwnd uintptr, state *enumState) uintptr {
 		visible, _, _ := procIsWindowVisible.Call(hwnd)
 		if visible == 0 {
 			return 1

@@ -173,6 +173,23 @@ func main() {
 	if startupDebugEnabled && backend.RuntimeUsesDetachedState(appRoot) {
 		log.Printf("检测到安装目录需要只读运行，状态目录切换到: %s", backend.RuntimeStateRoot(appRoot))
 	}
+	webviewPath := ""
+	if goruntime.GOOS == "windows" {
+		root := backend.RuntimeStateRoot(appRoot)
+		// Restrict the portable temp path to this controller and its children.
+		// Never change global Windows settings or share the Chromium profile root.
+		tmp := filepath.Join(root, "temp")
+		if err := os.MkdirAll(tmp, 0700); err == nil {
+			_ = os.Setenv("TEMP", tmp)
+			_ = os.Setenv("TMP", tmp)
+		}
+		if os.Getenv("WEBVIEW2_USER_DATA_FOLDER") == "" {
+			webviewPath = filepath.Join(root, "webview")
+			if err := os.MkdirAll(webviewPath, 0700); err != nil {
+				log.Fatalf("无法准备控制器 WebView2 目录: %v", err)
+			}
+		}
+	}
 	buildVersion := resolveBuildVersion()
 	if startupDebugEnabled {
 		log.Printf("应用版本: %s", buildVersion)
@@ -254,11 +271,12 @@ func main() {
 		)
 	}
 	err = wails.Run(&options.App{
-		Title:     cfg.App.Name,
-		Width:     windowBounds.Width,
-		Height:    windowBounds.Height,
-		MinWidth:  windowBounds.MinWidth,
-		MinHeight: windowBounds.MinHeight,
+		Title:       cfg.App.Name,
+		StartHidden: goruntime.GOOS == "windows" && envFlagEnabled("ANT_BROWSER_START_HIDDEN"),
+		Width:       windowBounds.Width,
+		Height:      windowBounds.Height,
+		MinWidth:    windowBounds.MinWidth,
+		MinHeight:   windowBounds.MinHeight,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
@@ -309,6 +327,7 @@ func main() {
 			WebviewGpuPolicy: linux.WebviewGpuPolicyNever,
 		},
 		Windows: &windows.Options{
+			WebviewUserDataPath:  webviewPath,
 			WebviewIsTransparent: false,
 			WindowIsTranslucent:  false,
 		},

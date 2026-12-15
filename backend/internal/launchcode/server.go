@@ -135,6 +135,7 @@ type LaunchServer struct {
 	activeName   string
 	apiAuth      APIAuthConfig
 	proxyGateway ProxyGatewayController
+	proxyAPI     http.Handler
 }
 
 // NewLaunchServer 创建 LaunchServer

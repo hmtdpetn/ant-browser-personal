@@ -355,6 +355,9 @@ func (m *ClashManager) buildMihomoNodeConfig(key string, node map[string]interfa
 }
 
 func buildMihomoNode(src string) (map[string]interface{}, error) {
+	if DetectProxyProtocol(src) == "vmess" {
+		return vmessNode(src)
+	}
 	var payload interface{}
 	if err := yaml.Unmarshal([]byte(src), &payload); err == nil {
 		if node := pickClashNode(payload); node != nil {

@@ -1,12 +1,15 @@
 package backend
 
 import (
+	"ant-chrome/backend/internal/browser"
 	"ant-chrome/backend/internal/config"
 	"ant-chrome/backend/internal/logger"
 	"ant-chrome/backend/internal/proxy"
 )
 
 func (a *App) SaveBrowserProxies(proxies []BrowserProxy) error {
+	a.proxyCatalogMu.Lock()
+	defer a.proxyCatalogMu.Unlock()
 	log := logger.New("Browser")
 	normalized := proxy.NormalizeBrowserProxies(proxies, generateUUID)
 
@@ -22,6 +25,17 @@ func (a *App) SaveBrowserProxies(proxies []BrowserProxy) error {
 		}
 	}
 
+	if dao, ok := a.browserMgr.ProxyDAO.(*browser.SQLiteProxyDAO); ok {
+		before, err := dao.List()
+		if err != nil {
+			return err
+		}
+		if err = dao.ApplyCatalog(before, normalized, false); err != nil {
+			return err
+		}
+		a.reconcileProfileProxyBindings()
+		return nil
+	}
 	a.config.Browser.Proxies = normalized
 
 	if a.browserMgr.ProxyDAO != nil {

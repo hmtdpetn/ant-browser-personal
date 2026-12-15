@@ -1,6 +1,6 @@
 # Ant Browser Personal Launch HTTP API
 
-适用版本：2.2.0 及后续兼容版本。
+本文以个人版 2.3.0 为准。旧版可按各节的版本标注核对支持范围。
 
 本文档描述供本机脚本、自动化工具和内部服务调用的 Launch HTTP API。桌面界面使用的 Wails 绑定不是面向第三方的网络 API；第三方请只调用本文档中的 HTTP 路由，不要直接读写 SQLite 数据库。
 
@@ -139,6 +139,45 @@ curl -H "X-Ant-Api-Key: replace-with-a-long-random-secret" http://127.0.0.1:1987
   "groupId": "target-instance-group-id"
 }
 ```
+
+## 代理池与后台测速（2.3.0 新增）
+
+这组接口供本机脚本使用，沿用 Launch API 的密钥配置。请求主机使用 `127.0.0.1` 或 `localhost`。带有浏览器 Origin 的请求会被拒绝。POST 和 PUT 需提交 `application/json`，请求体上限为 1 MiB。代理摘要不返回节点原始配置、密码或订阅 URL。
+
+| 方法 | 路径 | 功能 |
+| --- | --- | --- |
+| GET | `/api/proxies` | 列出代理摘要，可用 `?groupId=...` 过滤直属成员。 |
+| GET | `/api/proxies/{proxyId}` | 读取单个代理摘要。 |
+| POST | `/api/proxies` | 新建节点，必填 `proxyName`、`proxyConfig`，成功返回 201 和 `item`。 |
+| PUT | `/api/proxies/{proxyId}` | 更新提交的字段，保留其余字段。运行中需要立即切换出口时使用网关接口。 |
+| DELETE | `/api/proxies/{proxyId}` | 删除未被引用的普通节点。内置直连、实例绑定和代理链引用返回 409。 |
+| POST | `/api/proxies/speed-test` | 测试一个或多个节点，或测试一个分组的直属成员。 |
+| POST | `/api/proxy-subscriptions/{sourceId}/refresh` | 提交 `{}`，从已保存的来源刷新同名节点，保留节点 ID、分组与内核选择。 |
+
+写入节点时，`proxyConfig` 可使用单个代理 URI 或 Clash 节点 YAML 字符串。可选的 `preferredKernel` 接受 `auto`、`xray`、`sing-box`、`mihomo`。省略 `groupId` 将保留现有分组，传空字符串表示取消分组。用 `GET /api/proxy-groups` 查找分组 ID。
+
+### 后台测速示例
+
+下例适用于 PowerShell 7，选取首个普通节点。启用鉴权时请预先将密钥放在当前进程的 `ANT_API_KEY` 环境变量中，并按实际配置选择请求头。
+
+```powershell
+$api = 'http://127.0.0.1:19876/api'
+$headers = @{}
+if ($env:ANT_API_KEY) { $headers['X-Ant-Api-Key'] = $env:ANT_API_KEY }
+$list = Invoke-RestMethod -NoProxy -Headers $headers -Uri "$api/proxies"
+$node = $list.items | Where-Object protocol -ne 'direct' | Select-Object -First 1
+if (!$node) { throw '代理池没有可测速节点' }
+$body = @{proxyIds = @($node.proxyId)} | ConvertTo-Json
+Invoke-RestMethod -NoProxy -Headers $headers -Method Post -Uri "$api/proxies/speed-test" -ContentType 'application/json' -Body $body
+```
+
+按组测速可提交 `{"groupId":"group-id","concurrency":3}`。两个选择条件只能传一个。一次接受 1 到 200 个不同的普通节点。并发数为 1 到 10，省略或设为 0 时使用 5。分组测速会跳过直连项，已有 API 测速时返回 429。
+
+请求会等待结果。响应的 `ok` 表示批次是否完成，`passed` 是成功数，`count` 是总数。每个 `items` 元素包含 `proxyId`、`engine`、`ok`、`latencyMs` 和 `error`。失败原因分为 `timeout`、`tls`、`kernel` 和 `probe_failed`。单次超时与整个批次耗时不同，批量调用请为排队和重试留出时间。
+
+### 刷新已有订阅
+
+从代理摘要取得 `sourceId`。刷新仅匹配已存在的同名节点。返回的 `updated`、`retained`、`notImported` 分别是更新数、未匹配而保留的旧节点数和跳过的新条目数。完整增删同步和更换订阅地址仍由桌面端执行。无匹配、同名歧义或并发修改会返回 409。订阅不可用返回 502，不兼容配置返回 422。失败时保留原记录。
 
 ## 代理/订阅树分组 API（2.0.1 新增）
 
@@ -311,5 +350,5 @@ Content-Type: application/json
 - 外部调用请先使用 `GET /api/health` 确认服务，再查询或操作资源。
 - 批量移动前先读取对应分组列表，以获取稳定的 `groupId`，不要按分组名称猜测 ID。
 - 对生产自动化启用 API Key，不要将端口转发到公网或局域网。
-- 代理订阅的 User-Agent、导入和刷新策略目前由桌面端控制；不要绕过应用直接改数据库。
+- 订阅导入和 User-Agent 策略由桌面端管理，后台脚本可按 sourceId 更新已有同名节点。
 - 需要新的自动化能力时，优先扩展本 API；不要依赖 Wails 前端绑定或 SQLite 内部表结构。

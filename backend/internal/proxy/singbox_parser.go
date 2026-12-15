@@ -15,6 +15,9 @@ func IsSingBoxProtocol(proxyConfig string) bool {
 	if strings.HasPrefix(l, "hysteria2://") || strings.HasPrefix(l, "hysteria://") || strings.HasPrefix(l, "anytls://") || strings.HasPrefix(l, "tuic://") {
 		return true
 	}
+	if legacyVMess(proxyConfig) {
+		return true
+	}
 	// Clash YAML 格式
 	if strings.Contains(l, "type: hysteria2") || strings.Contains(l, "type:hysteria2") ||
 		strings.Contains(l, "type: hysteria") || strings.Contains(l, "type:hysteria") ||
@@ -29,6 +32,9 @@ func IsSingBoxProtocol(proxyConfig string) bool {
 func BuildSingBoxOutbound(node string) (map[string]interface{}, error) {
 	src := strings.TrimSpace(node)
 	l := strings.ToLower(src)
+	if legacyVMess(src) {
+		return singBoxVMess(src)
+	}
 
 	if strings.HasPrefix(l, "hysteria2://") {
 		return parseHysteria2URI(src)

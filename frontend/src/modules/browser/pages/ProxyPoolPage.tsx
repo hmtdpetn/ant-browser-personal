@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { EventsOn } from '../../../wailsjs/runtime/runtime'
+import { toLatencyValue } from './proxyPool/storage'
 import { FolderInput, X } from 'lucide-react'
 import { Button, ConfirmModal, toast } from '../../../shared/components'
 import type { SortOrder } from '../../../shared/components/Table'
@@ -206,6 +208,10 @@ export function ProxyPoolPage() {
         Object.entries(prev).forEach(([proxyId, latency]) => {
           if (validIds.has(proxyId)) next[proxyId] = latency
         })
+        // Prefer persisted measurements over a stale WebView cache.
+        for (const p of finalList) {
+          if (p.lastTestedAt) next[p.proxyId] = toLatencyValue(!!p.lastTestOk, p.lastLatencyMs ?? 0)
+        }
         return next
       })
 
@@ -236,6 +242,7 @@ export function ProxyPoolPage() {
   useEffect(() => {
     void loadProxies()
     void loadBrowserSettings()
+    return EventsOn('proxy:catalog:changed', () => { void loadProxies() })
   }, [loadProxies, loadBrowserSettings])
 
   const { protocolOptions, filteredList } = useProxyPoolFilter({

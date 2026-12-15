@@ -138,8 +138,8 @@ export const DOC_GROUPS: LaunchDocGroup[] = [
       },
       {
         id: 'api-proxy-gateway',
-        label: '代理网关与热切换',
-        summary: '运行中切换代理、连接排空、失败关闭和域名/IP 分流。',
+        label: '代理池、测速与网关',
+        summary: '管理代理、后台测速、刷新已有订阅、切换出口和分流。',
         content: DOC_API_PROXY_GATEWAY,
       },
       {

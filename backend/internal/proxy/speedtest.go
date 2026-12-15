@@ -19,9 +19,9 @@ import (
 )
 
 // ─── Clash 标准测速 URL ───
-// 使用 HTTP 与 Clash 客户端保持一致
+// 默认使用 HTTPS，避免明文重定向被误判为成功。
 
-const DefaultSpeedTestURL = "http://www.gstatic.com/generate_204"
+const DefaultSpeedTestURL = "https://www.gstatic.com/generate_204"
 
 // SpeedTestConfig 测速参数
 type SpeedTestConfig struct {
@@ -32,8 +32,9 @@ type SpeedTestConfig struct {
 }
 
 var DefaultSpeedTestConfig = SpeedTestConfig{
-	Timeout:    3 * time.Second,
-	TCPTimeout: 3 * time.Second,
+	Timeout:        15 * time.Second,
+	TCPTimeout:     15 * time.Second,
+	ExpectedStatus: []int{http.StatusNoContent},
 }
 
 // ─── 对外入口 ───
@@ -111,10 +112,16 @@ func lightHTTPDelayTestWithConnector(
 		return TestResult{ProxyId: proxyId, Ok: false, Engine: engine, Error: err.Error()}
 	}
 
+	defer client.CloseIdleConnections()
 	var lastErr error
 	var lastLatency int64
 	for _, testURL := range testURLs {
 		latency, statusCode, err := doSpeedTestRequest(client, testURL)
+		// One fresh connection for a transient handshake, timeout or server error.
+		if err != nil || (statusCode >= 500 && !speedTestStatusOK(statusCode, cfg)) {
+			client.CloseIdleConnections()
+			latency, statusCode, err = doSpeedTestRequest(client, testURL)
+		}
 		lastLatency = latency
 		if err != nil {
 			lastErr = err
@@ -281,10 +288,10 @@ func latestXrayErrorSummary(path string) string {
 
 func doSpeedTestRequest(client *http.Client, testURL string) (int64, int, error) {
 	latency, statusCode, err := doSpeedTestRequestWithMethod(client, http.MethodHead, testURL)
-	if err != nil || statusCode != http.StatusMethodNotAllowed {
-		if err != nil {
-			return latency, statusCode, err
-		}
+	if err != nil || statusCode >= 500 {
+		return latency, statusCode, err
+	}
+	if statusCode != http.StatusMethodNotAllowed {
 		secondLatency, secondStatusCode, secondErr := doSpeedTestRequestWithMethod(client, http.MethodHead, testURL)
 		if secondErr == nil {
 			return secondLatency, secondStatusCode, nil

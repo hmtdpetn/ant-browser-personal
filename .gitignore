@@ -69,6 +69,10 @@ plan.md
 pic/
 
 # Runtime data
+/webview/
+/temp/
+/backups/
+/logs/
 data/*
 !data/README.md
 snapshots/
