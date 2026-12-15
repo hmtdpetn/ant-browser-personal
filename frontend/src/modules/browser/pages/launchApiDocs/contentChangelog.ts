@@ -1,5 +1,11 @@
 export const DOC_CHANGELOG = `# 更新日志
 
+## 2.3.0 - 2026-12-15
+
+- 修复非零 alterId 的 VMess 节点兼容性，后台测速结果同步到代理列表。
+- 通过 /api/proxies 管理节点，POST /api/proxies/speed-test 支持按编号或分组测速。
+- Windows 控制器使用便携目录保存 WebView2 状态，启动时清理旧连接器日志。
+
 ## 2.2.0 - 2026-08-19
 
 - 每实例代理网关：每个运行实例使用独立本地 SOCKS5 端口，控制界面退出后浏览器和网关继续运行并可恢复状态。

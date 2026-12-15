@@ -44,6 +44,7 @@ func (m *XrayManager) buildRuntimeConfigWithRoute(key string, outbounds []interf
 	outbounds = sanitizeXrayOutbounds(outbounds)
 	outbounds = pinXrayInsecureTLSOutbounds(outbounds)
 	cfgPath := filepath.Join(baseDir, "xray-config.json")
+	rotateBridgeLog(filepath.Join(baseDir, "xray-error.log"))
 	cfg := map[string]interface{}{
 		"log": map[string]interface{}{
 			"loglevel": "warning",

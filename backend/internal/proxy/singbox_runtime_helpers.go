@@ -85,6 +85,7 @@ func (m *SingBoxManager) buildConfig(key string, outbound map[string]interface{}
 		return "", err
 	}
 
+	rotateBridgeLog(filepath.Join(baseDir, "singbox.log"))
 	cfg := map[string]interface{}{
 		"log": map[string]interface{}{
 			"level":     "warn",

@@ -12,6 +12,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -49,6 +50,8 @@ func (a *App) startup(ctx context.Context) {
 		log.Error("数据库迁移失败", logger.F("error", err))
 	}
 
+	// Clean only dated connector logs, before this controller starts any bridges.
+	proxy.PruneBridgeLogs(a.resolveAppPath(cfg.Browser.UserDataRoot), time.Now())
 	a.startupInitManagers(cfg, db)
 	a.startupInitLaunchCode(log)
 	a.startupInitLaunchServer(log)
@@ -158,6 +161,7 @@ func (a *App) startupInitLaunchServer(log *logger.Logger) {
 	port := a.config.LaunchServer.Port
 	a.launchServer = launchcode.NewLaunchServer(a.launchCodeSvc, a, a.browserMgr, port)
 	a.launchServer.SetProxyGatewayController(a.newLaunchProxyGatewayController())
+	a.launchServer.SetProxyAPI(a.proxyAPIHandler())
 	a.launchServer.SetAPIAuthConfig(launchcode.APIAuthConfig{
 		Enabled: a.config.LaunchServer.Auth.Enabled,
 		APIKey:  a.config.LaunchServer.Auth.APIKey,
@@ -209,6 +213,9 @@ func (a *App) startupInitSpeedScheduler() {
 		func(proxyId string) (bool, int64, string) {
 			connectorType := config.NormalizeBrowserConnectorType(a.config.Browser.DefaultConnectorType)
 			r := a.testProxySpeedWithConnector(proxyId, a.getLatestProxies(), connectorType)
+			if a.ctx != nil {
+				runtime.EventsEmit(a.ctx, "proxy:speed:result", buildProxyTestResult(r))
+			}
 			return r.Ok, r.LatencyMs, r.Error
 		},
 		browser.DefaultProxySpeedInterval,

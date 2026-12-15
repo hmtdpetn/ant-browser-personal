@@ -93,6 +93,15 @@ export function useProxyChecks({ proxies }: UseProxyChecksOptions) {
     })
   }, [proxies])
 
+  useEffect(() => {
+    return EventsOn('proxy:speed:result', (data: ProxySpeedTestResult) => {
+      const val = toLatencyValue(data.ok, data.latencyMs, data.error)
+      setLatencyMap(prev => ({ ...prev, [data.proxyId]: val }))
+      setLatencyErrorMap(prev => ({ ...prev, [data.proxyId]: data.error || '' }))
+      if (data.engine) setLatencyEngineMap(prev => ({ ...prev, [data.proxyId]: data.engine || '' }))
+    })
+  }, [])
+
   const handleTestOne = async (record: ProxyDisplayInfo) => {
     if (record.proxyConfig === 'direct://') {
       toast.info('直连模式无需测速')
@@ -134,13 +143,6 @@ export function useProxyChecks({ proxies }: UseProxyChecksOptions) {
       return next
     })
 
-    const off = EventsOn('proxy:speed:result', (data: ProxySpeedTestResult) => {
-      const val = toLatencyValue(data.ok, data.latencyMs, data.error)
-      setLatencyMap(prev => ({ ...prev, [data.proxyId]: val }))
-      if (data.error) setLatencyErrorMap(prev => ({ ...prev, [data.proxyId]: data.error || '' }))
-      if (data.engine) setLatencyEngineMap(prev => ({ ...prev, [data.proxyId]: data.engine || '' }))
-    })
-
     try {
       const proxyIds = testable.map(p => p.proxyId)
       const results = await browserProxyBatchTestSpeed(proxyIds, 0)
@@ -166,7 +168,6 @@ export function useProxyChecks({ proxies }: UseProxyChecksOptions) {
         return next
       })
     } finally {
-      off()
       setTestingAll(false)
     }
   }

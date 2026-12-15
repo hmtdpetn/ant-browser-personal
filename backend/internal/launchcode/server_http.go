@@ -2,8 +2,16 @@ package launchcode
 
 import "net/http"
 
+// SetProxyAPI registers the application handler before Start, under the same local and key checks.
+func (s *LaunchServer) SetProxyAPI(handler http.Handler) { s.proxyAPI = handler }
+
 func (s *LaunchServer) buildMux() *http.ServeMux {
 	mux := http.NewServeMux()
+	if s.proxyAPI != nil {
+		mux.Handle("/api/proxies", s.proxyAPI)
+		mux.Handle("/api/proxies/", s.proxyAPI)
+		mux.Handle("/api/proxy-subscriptions/", s.proxyAPI)
+	}
 	mux.HandleFunc("/api/health", s.handleHealth)
 	mux.HandleFunc("/api/automation/scripts", s.handleAutomationScripts)
 	mux.HandleFunc("/api/automation/scripts/", s.handleAutomationScriptByID)

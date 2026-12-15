@@ -54,6 +54,14 @@ Ant Browser 适合以下场景：
 
 ## 近期更新
 
+### 2.3.0 · 2026-12-15
+
+- [个人版 Windows 便携包](https://github.com/hmtdpetn/ant-browser-personal/releases/tag/v2.3.0) · [升级说明](RELEASE-NOTES-2.3.0.md)
+- 支持携带非零 alterId 的 VMess 节点。代理测速默认使用 HTTPS 204，单次请求超时 15 秒。
+- 新增 [节点管理、后台测速和已有订阅刷新 API](API.md)。代理保存采用事务，运行中的代理列表接收后台测速结果。
+- Windows 将控制器状态和临时文件分别放在安装目录的 webview 和 temp 下。旧目录仍保留，实例数据继续使用原配置。
+- 控制器启动时清理 7 天前的连接器日志。合计超过 128 MiB 时优先清理超过 24 小时的旧日志。Xray 和 sing-box 的主日志达到 8 MiB 后在下次启动对应连接时轮转，保留一份旧日志。
+
 ### 2.2.0 · 2026-08-19
 
 - 为每个运行中的浏览器实例提供独立的本地 SOCKS5 代理网关，支持运行中热切换代理。
@@ -188,7 +196,7 @@ Ant Browser 适合以下场景：
 代理连接栈规则：
 
 - `default_connector_type` 只有两套连接栈：`xray` 和 `mihomo`。
-- `xray` 表示 Xray + sing-box 组合栈：Xray 负责 vmess/vless/trojan/shadowsocks/链式代理等，sing-box 负责 hysteria2/tuic/anytls 等协议。
+- `xray` 表示 Xray + sing-box 组合栈：Xray 负责常规 VMess、VLESS、Trojan、Shadowsocks 和链式代理，sing-box 负责非零 alterId 的 VMess、Hysteria2、TUIC 和 AnyTLS。
 - `mihomo` 表示独立 Mihomo 栈：需要桥接的代理统一走 mihomo。
 - 实例启动、代理测速、真实连通性、IP 健康、预热和插件下载代理必须按当前连接栈执行；不得在 `xray` 组合栈和 `mihomo` 栈之间自动混用。
 - 详细约束见 `docs/proxy-connector-stacks.md`。

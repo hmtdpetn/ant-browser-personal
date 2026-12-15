@@ -7,7 +7,7 @@ import (
 )
 
 const defaultBridgeStartTimeoutMs = 15000
-const defaultSpeedTargetTimeoutMs = 3000
+const defaultSpeedTargetTimeoutMs = 15000
 const defaultIPHealthTargetTimeoutMs = 10000
 
 func NormalizeCheckSettings(settings config.ProxyCheckConfig) config.ProxyCheckConfig {
@@ -35,6 +35,7 @@ func BuildSpeedTestConfig(settings config.ProxyCheckConfig) *SpeedTestConfig {
 	target := FindCheckTarget(settings.Targets, settings.SpeedTargetID, "speed")
 	if strings.TrimSpace(target.URL) != "" {
 		cfg.URLs = []string{strings.TrimSpace(target.URL)}
+		cfg.ExpectedStatus = nil // preserve the existing success policy for custom targets
 	}
 	if target.TimeoutMs > 0 {
 		cfg.Timeout = time.Duration(target.TimeoutMs) * time.Millisecond

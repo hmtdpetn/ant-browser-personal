@@ -13,6 +13,7 @@ import type { StructuredApiDocId, StructuredApiEndpointDoc, StructuredApiSection
 import { AUTOMATION_API_ENDPOINT_DOCS } from './structuredApiDocs.automationEndpoints'
 import { PROFILE_API_ENDPOINT_DOCS } from './structuredApiDocs.profileEndpoints'
 import { RUNTIME_API_ENDPOINT_DOCS } from './structuredApiDocs.runtimeEndpoints'
+import { PROXY_POOL_API_ENDPOINT_DOCS } from './structuredApiDocs.proxyPoolEndpoints'
 import { PROXY_GATEWAY_API_ENDPOINT_DOCS } from './structuredApiDocs.proxyGatewayEndpoints'
 import { STRUCTURED_API_SECTION_DOCS } from './structuredApiDocs.sections'
 
@@ -22,6 +23,7 @@ export const STRUCTURED_API_ENDPOINT_DOCS: StructuredApiEndpointDoc[] = [
   ...PROFILE_API_ENDPOINT_DOCS,
   ...RUNTIME_API_ENDPOINT_DOCS,
   ...AUTOMATION_API_ENDPOINT_DOCS,
+  ...PROXY_POOL_API_ENDPOINT_DOCS,
   ...PROXY_GATEWAY_API_ENDPOINT_DOCS,
 ]
 

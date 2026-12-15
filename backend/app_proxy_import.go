@@ -344,6 +344,16 @@ func convertProxyURIListToClashYAML(text string) (string, bool) {
 }
 
 func proxyURIToClashNode(raw string, index int) (map[string]interface{}, bool) {
+	if strings.HasPrefix(strings.ToLower(raw), "vmess://") {
+		node, err := proxy.ParseVMessURI(raw)
+		if err != nil || getMapString(node, "uuid") == "" || getMapString(node, "server") == "" {
+			return nil, false
+		}
+		if node["name"] == "vmess" {
+			node["name"] = fmt.Sprintf("VMess %d", index+1)
+		}
+		return node, true
+	}
 	u, err := url.Parse(raw)
 	if err != nil || strings.TrimSpace(u.Scheme) == "" || strings.TrimSpace(u.Hostname()) == "" {
 		return nil, false

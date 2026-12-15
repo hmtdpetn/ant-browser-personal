@@ -1,6 +1,9 @@
 package proxy
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 func buildOutboundFromClashVless(node map[string]interface{}) (map[string]interface{}, string, error) {
 	host := getMapString(node, "server")
@@ -91,6 +94,12 @@ func buildOutboundFromClashVless(node map[string]interface{}) (map[string]interf
 }
 
 func buildOutboundFromClashVmess(node map[string]interface{}) (map[string]interface{}, string, error) {
+	// Guard direct parser callers (including chains) against silent AEAD downgrade.
+	if aid, err := vmessAlterID(node); err != nil {
+		return nil, "", err
+	} else if aid > 0 {
+		return nil, "", fmt.Errorf("Xray 不支持非零 alterId 的 VMess，请使用 sing-box 或 Mihomo")
+	}
 	host := getMapString(node, "server")
 	port := getMapInt(node, "port")
 	id := getMapString(node, "uuid")

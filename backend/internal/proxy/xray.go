@@ -80,6 +80,13 @@ func ValidateProxyConfig(proxyConfig string, proxies []config.BrowserProxy, prox
 		}
 		return true, ""
 	}
+	if legacyVMess(src) && NormalizePreferredKernel(preferredKernel) == ProxyKernelMihomo {
+		node, err := vmessNode(src)
+		if err != nil || getMapString(node, "uuid") == "" || getMapString(node, "server") == "" || getMapInt(node, "port") <= 0 {
+			return false, "VMess 节点配置无效"
+		}
+		return true, ""
+	}
 	if IsSingBoxProtocol(src) {
 		if _, err := BuildSingBoxOutbound(src); err != nil {
 			return false, fmt.Sprintf("代理配置解析失败: %v", err)

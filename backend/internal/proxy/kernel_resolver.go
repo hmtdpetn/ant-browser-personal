@@ -66,6 +66,15 @@ func ResolveProxyKernel(proxyConfig string, proxies []config.BrowserProxy, proxy
 
 	protocol := DetectProxyProtocol(src)
 	resolution.Protocol = protocol
+	if protocol == "vmess" {
+		node, err := vmessNode(src)
+		if err != nil {
+			return resolution, err
+		}
+		if getMapInt(node, "alterId") > 0 && preferred == ProxyKernelXray {
+			return resolution, fmt.Errorf("非零 alterId 的 VMess 不支持 Xray，请选择自动、sing-box 或 Mihomo")
+		}
+	}
 	resolution.SupportedKernels = SupportedKernelsForProtocol(protocol, src, proxies, proxyId)
 	if len(resolution.SupportedKernels) == 0 {
 		return resolution, fmt.Errorf("不支持的代理协议: %s", protocol)
@@ -127,7 +136,12 @@ func SupportedKernelsForProtocol(protocol string, proxyConfig string, proxies []
 			return []string{ProxyKernelXray, ProxyKernelMihomo}
 		}
 		return []string{ProxyKernelNative}
-	case "vmess", "vless", "trojan", "chain+socks5":
+	case "vmess":
+		if legacyVMess(proxyConfig) {
+			return []string{ProxyKernelSingBox, ProxyKernelMihomo}
+		}
+		return []string{ProxyKernelXray, ProxyKernelMihomo}
+	case "vless", "trojan", "chain+socks5":
 		return []string{ProxyKernelXray, ProxyKernelMihomo}
 	case "ss", "shadowsocks":
 		if IsMihomoOnlyProtocol(proxyConfig) {

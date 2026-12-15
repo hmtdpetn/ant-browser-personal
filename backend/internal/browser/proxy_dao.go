@@ -30,7 +30,13 @@ func NewSQLiteProxyDAO(db *sql.DB) *SQLiteProxyDAO {
 
 // List 查询所有代理，按 sort_order 升序
 func (d *SQLiteProxyDAO) List() ([]Proxy, error) {
-	rows, err := d.db.Query(`
+	return listProxies(d.db)
+}
+
+func listProxies(db interface {
+	Query(string, ...any) (*sql.Rows, error)
+}) ([]Proxy, error) {
+	rows, err := db.Query(`
 		SELECT proxy_id, proxy_name, proxy_config, COALESCE(preferred_kernel, ''), dns_servers, COALESCE(group_name, ''), COALESCE(group_id, ''),
 		       COALESCE(source_id, ''), COALESCE(source_url, ''), COALESCE(source_name_prefix, ''),
 		       COALESCE(source_user_agent, ''), COALESCE(source_user_agent_fallback, 1), COALESCE(source_auto_refresh, 0), COALESCE(source_refresh_interval_m, 0), COALESCE(source_last_refresh_at, ''),
@@ -86,6 +92,12 @@ func (d *SQLiteProxyDAO) ListGroups() ([]string, error) {
 
 // Upsert 新增或更新代理
 func (d *SQLiteProxyDAO) Upsert(proxy Proxy) error {
+	return upsertProxy(d.db, proxy)
+}
+
+func upsertProxy(db interface {
+	Exec(string, ...any) (sql.Result, error)
+}, proxy Proxy) error {
 	now := time.Now().Format(time.RFC3339)
 	autoRefreshInt := 0
 	if proxy.SourceAutoRefresh {
@@ -95,7 +107,7 @@ func (d *SQLiteProxyDAO) Upsert(proxy Proxy) error {
 	if proxy.SourceUserAgentFallback {
 		userAgentFallbackInt = 1
 	}
-	_, err := d.db.Exec(`
+	_, err := db.Exec(`
 		INSERT INTO browser_proxies (
 		  proxy_id, proxy_name, proxy_config, preferred_kernel, dns_servers, group_name, group_id,
 		  source_id, source_url, source_name_prefix, source_user_agent, source_user_agent_fallback, source_auto_refresh, source_refresh_interval_m, source_last_refresh_at,
@@ -103,6 +115,10 @@ func (d *SQLiteProxyDAO) Upsert(proxy Proxy) error {
 		)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(proxy_id) DO UPDATE SET
+		  last_latency_ms = CASE WHEN proxy_config IS NOT excluded.proxy_config OR preferred_kernel IS NOT excluded.preferred_kernel OR dns_servers IS NOT excluded.dns_servers THEN -1 ELSE last_latency_ms END,
+		  last_test_ok = CASE WHEN proxy_config IS NOT excluded.proxy_config OR preferred_kernel IS NOT excluded.preferred_kernel OR dns_servers IS NOT excluded.dns_servers THEN 0 ELSE last_test_ok END,
+		  last_tested_at = CASE WHEN proxy_config IS NOT excluded.proxy_config OR preferred_kernel IS NOT excluded.preferred_kernel OR dns_servers IS NOT excluded.dns_servers THEN '' ELSE last_tested_at END,
+		  last_ip_health_json = CASE WHEN proxy_config IS NOT excluded.proxy_config OR preferred_kernel IS NOT excluded.preferred_kernel OR dns_servers IS NOT excluded.dns_servers THEN '' ELSE last_ip_health_json END,
 		  proxy_name   = excluded.proxy_name,
 		  proxy_config = excluded.proxy_config,
 		  preferred_kernel = excluded.preferred_kernel,
