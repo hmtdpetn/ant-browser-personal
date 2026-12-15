@@ -12,6 +12,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -20,12 +21,21 @@ import (
 // startup 应用启动时调用
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	restoreNotice, restoreErr := finishRestoreSwitch(a.appStateRootAbs())
+	if restoreErr != nil {
+		runtime.LogFatal(ctx, fmt.Sprintf("已暂停恢复，保留所有原文件，请检查 backups 目录。%v", restoreErr))
+		return
+	}
 	if err := apppath.EnsureWritableLayout(a.appRoot); err != nil {
 		runtime.LogFatal(ctx, fmt.Sprintf("初始化 Linux 用户数据目录失败: %v", err))
 		return
 	}
 
-	cfg := a.startupLoadConfig()
+	cfg, err := LoadConfig(a.resolveAppPath("config.yaml"))
+	if err != nil {
+		runtime.LogFatal(ctx, fmt.Sprintf("无法读取配置，已停止启动并保留原文件。请检查 config.yaml 或从本地备份恢复。%v", err))
+		return
+	}
 	a.config = cfg
 	a.applyRuntimeConfig(cfg.Runtime)
 
@@ -46,28 +56,28 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 	a.db = db
-	if err := db.Migrate(); err != nil {
-		log.Error("数据库迁移失败", logger.F("error", err))
+	if err := db.MigrateWithBackup(a.resolveAppPath("backups/upgrades")); err != nil {
+		_ = db.Close()
+		a.db = nil
+		runtime.LogFatal(ctx, fmt.Sprintf("已停止启动，保留原数据库。请检查安装目录下的 backups/upgrades 备份。%v", err))
+		return
 	}
 
 	// Clean only dated connector logs, before this controller starts any bridges.
 	proxy.PruneBridgeLogs(a.resolveAppPath(cfg.Browser.UserDataRoot), time.Now())
 	a.startupInitManagers(cfg, db)
 	a.startupInitLaunchCode(log)
+	a.startPersonal()
+	if restoreNotice != "" {
+		a.notify("backup", "info", "恢复任务已处理", restoreNotice, backupDest)
+	}
 	a.startupInitLaunchServer(log)
 	a.startupInitAutomation()
 	a.startupInitBridgeHooks()
 	a.startupInitSpeedScheduler()
 
+	a.acknowledgeUpdate()
 	log.Info("应用启动成功")
-}
-
-func (a *App) startupLoadConfig() *config.Config {
-	cfg, err := LoadConfig(a.resolveAppPath("config.yaml"))
-	if err != nil {
-		return config.DefaultConfig()
-	}
-	return cfg
 }
 
 func (a *App) startupInitLogger(ctx context.Context, cfg *config.Config) *logger.Logger {
@@ -119,7 +129,31 @@ func (a *App) startupInitInterceptor(log *logger.Logger, cfg *config.Config) {
 }
 
 func (a *App) startupInitDatabase(cfg *config.Config) (*database.DB, error) {
-	return database.NewDB(a.resolveAppPath(cfg.Database.SQLite.Path))
+	file := a.resolveAppPath(cfg.Database.SQLite.Path)
+	if info, e := os.Stat(file); e == nil {
+		if !info.Mode().IsRegular() || info.Size() == 0 {
+			return nil, fmt.Errorf("原数据库文件为空或不可用，未写入默认数据")
+		}
+	} else if os.IsNotExist(e) {
+		if backupPathExists(file+"-wal") || backupPathExists(file+"-shm") {
+			return nil, fmt.Errorf("发现数据库日志但主文件缺失，请先检查本地备份")
+		}
+		root := a.backupResolveUserDataRoot(cfg)
+		if len(cfg.Browser.Profiles) == 0 {
+			entries, readErr := os.ReadDir(root)
+			if readErr != nil && !os.IsNotExist(readErr) {
+				return nil, readErr
+			}
+			for _, entry := range entries {
+				if entry.IsDir() && backupPathExists(filepath.Join(root, entry.Name(), "Local State")) {
+					return nil, fmt.Errorf("发现浏览器数据目录但数据库缺失，已停止初始化。请检查配置路径及本地备份")
+				}
+			}
+		}
+	} else {
+		return nil, e
+	}
+	return database.NewDB(file)
 }
 
 func (a *App) startupInitManagers(cfg *config.Config, db *database.DB) {
@@ -140,9 +174,7 @@ func (a *App) startupInitManagers(cfg *config.Config, db *database.DB) {
 	a.migrateToSQLite()
 
 	a.browserMgr.InitData()
-	if err := a.browserMgr.CleanupExpiredTrash(); err != nil {
-		logger.New("Browser").Error("启动清理回收站失败", logger.F("error", err))
-	}
+	// Merely opening the controller must never purge a restored or old profile.
 	a.autoDetectCores()
 	a.loadProxies()
 	a.reconcileProfileProxyBindings()

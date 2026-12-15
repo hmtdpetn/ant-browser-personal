@@ -131,17 +131,18 @@ func (d *SQLiteExtensionDAO) GetProfileSettings(profileID string) (ProfileExtens
 		settings.Configured = configured != 0
 	}
 
-	rows, err := d.db.Query(`SELECT extension_id FROM browser_profile_extensions WHERE profile_id = ? AND enabled = 1 ORDER BY created_at ASC`, profileID)
+	settings.ExtensionIDs = []string{}
+	rows, err := d.db.Query("SELECT e.extension_id FROM (SELECT ? AS profile_id) p CROSS JOIN browser_extensions e "+scopeJoin+" WHERE "+scopeSelected+" ORDER BY e.rowid", profileID)
 	if err != nil {
 		return ProfileExtensionSettings{}, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var extensionID string
-		if err := rows.Scan(&extensionID); err != nil {
+		var id string
+		if err = rows.Scan(&id); err != nil {
 			return ProfileExtensionSettings{}, err
 		}
-		settings.ExtensionIDs = append(settings.ExtensionIDs, extensionID)
+		settings.ExtensionIDs = append(settings.ExtensionIDs, id)
 	}
 	return settings, rows.Err()
 }
@@ -167,6 +168,11 @@ func (d *SQLiteExtensionDAO) SetProfileSettings(profileID string, extensionIDs [
 	}
 	for _, extensionID := range ids {
 		if _, err := tx.Exec(`INSERT INTO browser_profile_extensions (profile_id, extension_id, enabled, created_at, updated_at) VALUES (?, ?, 1, ?, ?)`, profileID, extensionID, now, now); err != nil {
+			return ProfileExtensionSettings{}, err
+		}
+	}
+	if configured {
+		if err = syncScopedMembership(tx, profileID, ids); err != nil {
 			return ProfileExtensionSettings{}, err
 		}
 	}

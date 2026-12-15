@@ -1,11 +1,11 @@
 import type { RefObject } from 'react'
-import { Download, RotateCcw, Upload } from 'lucide-react'
+import { Download, Upload } from 'lucide-react'
 
 import { Button, Card, Modal, Progress } from '../../../shared/components'
 
 import type { BackupExportLogItem, BackupExportProgress } from '../progress'
 
-type BackupActionLoading = 'none' | 'init' | 'export' | 'import-reset' | 'import-merge'
+type BackupActionLoading = 'none' | 'export' | 'import-merge'
 
 interface BackupProgressPanelProps {
   progress: BackupExportProgress
@@ -19,7 +19,6 @@ interface BackupSettingsCardProps {
   exportProgress: BackupExportProgress | null
   exportLogs: BackupExportLogItem[]
   exportLogsRef: RefObject<HTMLDivElement>
-  onInitialize: () => void
   onExport: () => void
   onOpenImport: () => void
 }
@@ -29,7 +28,7 @@ interface BackupImportModalProps {
   actionLoading: BackupActionLoading
   importProgress: BackupExportProgress | null
   onClose: () => void
-  onImport: (resetFirst: boolean) => void
+  onImport: () => void
 }
 
 function BackupProgressPanel({ progress, loadingLabel, logs = [], logsRef }: BackupProgressPanelProps) {
@@ -88,26 +87,16 @@ export function BackupSettingsCard({
   exportProgress,
   exportLogs,
   exportLogsRef,
-  onInitialize,
   onExport,
   onOpenImport,
 }: BackupSettingsCardProps) {
   return (
-    <Card title="配置备份与恢复" subtitle="初始化、导出、加载全量配置与浏览器数据">
+    <Card title="旧版备份工具" subtitle="兼容旧版导出包。日常备份和恢复请使用左侧的本地备份。">
       <div className="space-y-3">
         <p className="text-xs text-[var(--color-text-muted)]">
-          加载配置时可选择先初始化后全量恢复，或在现有数据上按规则判重合并。
+          兼容旧格式，仅合并导入。整库恢复请使用本地备份。
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={onInitialize}
-            loading={actionLoading === 'init'}
-          >
-            <RotateCcw className="w-4 h-4" />
-            初始化系统
-          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -142,7 +131,7 @@ export function BackupImportModal({
   onClose,
   onImport,
 }: BackupImportModalProps) {
-  const importRunning = actionLoading === 'import-reset' || actionLoading === 'import-merge'
+  const importRunning = actionLoading === 'import-merge'
 
   return (
     <Modal
@@ -164,34 +153,26 @@ export function BackupImportModal({
             </Button>
           )}
           <Button
-            variant="danger"
-            onClick={() => onImport(true)}
-            loading={actionLoading === 'import-reset'}
-            disabled={actionLoading !== 'none' && actionLoading !== 'import-reset'}
-          >
-            是，先初始化后加载
-          </Button>
-          <Button
-            onClick={() => onImport(false)}
+            onClick={onImport}
             loading={actionLoading === 'import-merge'}
             disabled={actionLoading !== 'none' && actionLoading !== 'import-merge'}
           >
-            否，直接加载并判重
+            选择 ZIP 并合并
           </Button>
         </>
       )}
     >
       <div className="space-y-3 text-sm text-[var(--color-text-secondary)]">
-        <p>是否先执行初始化再加载 ZIP 配置？</p>
+        <p>导入可信来源的旧格式 ZIP</p>
         <p className="text-xs text-[var(--color-text-muted)]">
-          选择“是”会先清空当前数据，再全量恢复；选择“否”会在现有数据上做判重合并。
+          请先停止所有实例。导入前自动保存数据库快照，已有记录按旧版规则判重合并。
         </p>
         {importProgress && (
           <BackupProgressPanel progress={importProgress} loadingLabel="加载中" />
         )}
         {importRunning && (
           <p className="text-xs text-[var(--color-warning)]">
-            当前正在加载配置，弹窗不可关闭。若需中断，请直接关闭应用。
+            正在加载配置，请等待导入完成，期间不要退出应用。
           </p>
         )}
       </div>

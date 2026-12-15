@@ -18,13 +18,15 @@ func (a *App) reconcileProfileProxyBindings() {
 	a.browserMgr.Mutex.Lock()
 	defer a.browserMgr.Mutex.Unlock()
 
-	changedCount := 0
+	var changedProfiles []*BrowserProfile
 	reboundCount := 0
-	for _, profile := range a.browserMgr.Profiles {
+	for _, current := range a.browserMgr.Profiles {
+		candidate := *current
+		profile := &candidate
 		changed, boundInPool, mode := a.browserMgr.ResolveProfileProxyBinding(profile)
 		if changed {
 			profile.UpdatedAt = time.Now().Format(time.RFC3339)
-			changedCount++
+			changedProfiles = append(changedProfiles, profile)
 		}
 		if boundInPool && mode != "" && mode != "proxy_id" {
 			reboundCount++
@@ -37,15 +39,18 @@ func (a *App) reconcileProfileProxyBindings() {
 		}
 	}
 
-	if changedCount == 0 {
+	if len(changedProfiles) == 0 {
 		return
 	}
-	if err := a.browserMgr.SaveProfiles(); err != nil {
+	if err := a.browserMgr.PersistChanges(changedProfiles); err != nil {
 		log.Error("实例代理绑定修复持久化失败", logger.F("error", err.Error()))
 		return
 	}
+	for _, p := range changedProfiles {
+		*a.browserMgr.Profiles[p.ProfileId] = *p
+	}
 	log.Info("实例代理绑定修复完成",
-		logger.F("changed", changedCount),
+		logger.F("changed", len(changedProfiles)),
 		logger.F("rebound", reboundCount),
 	)
 }

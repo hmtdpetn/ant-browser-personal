@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { local, problem, type Scope } from '../../personal/api'
 import { Download, ExternalLink, FolderOpen, History, Power, Puzzle, RefreshCw, RotateCw, Search, Settings, Trash2, Users } from 'lucide-react'
 import { Badge, Button, Card, Input } from '../../../shared/components'
 import type { BrowserExtension, BrowserExtensionLookupResult, BrowserProxy } from '../types'
@@ -195,14 +197,30 @@ export interface InstalledExtensionsListProps {
 }
 
 export function InstalledExtensionsList({ items, busyId, busyAction, updatingId, onRestrictProfiles, onUpdate, onToggle, onDelete }: InstalledExtensionsListProps) {
+  const [scopes, setScopes] = useState<Scope[]>([])
+  const [keyword,setKeyword] = useState('')
+  const [status,setStatus] = useState('')
+  useEffect(() => {
+    let current=true
+    if (items.length) local().PersonalExtensionScopes().then(list => {if(current)setScopes(list || [])}).catch(problem)
+    return () => {current=false}
+  }, [items])
+  const visible=items.filter(item => (!status || item.enabled===(status==='on')) && (item.name+' '+item.extensionId).toLowerCase().includes(keyword.toLowerCase().trim()))
   return (
     <Card>
-      <div className="mb-3 flex items-center justify-between">
-        <div className="text-sm font-medium text-[var(--color-text-primary)]">已安装插件（{items.length}）</div>
+      <div className="ps-bar mb-3">
+        <div className="text-sm font-medium text-[var(--color-text-primary)]">已安装插件（{visible.length} / {items.length}）</div>
+        <div className="ps-actions">
+          <input className="ps-input" style={{width:190}} placeholder="搜索名称或插件 ID" value={keyword} onChange={e=>setKeyword(e.target.value)}/>
+          <select className="ps-input" style={{width:110}} aria-label="启用状态" value={status} onChange={e=>setStatus(e.target.value)}>
+            <option value="">全部状态</option><option value="on">已启用</option><option value="off">已停用</option>
+          </select>
+        </div>
       </div>
       <div className="space-y-2">
-        {items.map((item) => (
+        {visible.map((item) => (
           <InstalledExtensionCard
+            scope={scopes.find(s=>s.extensionId===item.extensionId)}
             key={item.extensionId}
             item={item}
             busy={busyId === item.extensionId}
@@ -215,9 +233,9 @@ export function InstalledExtensionsList({ items, busyId, busyAction, updatingId,
           />
         ))}
 
-        {items.length === 0 ? (
+        {visible.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[var(--color-border-default)] bg-[var(--color-bg-muted)] px-4 py-8 text-center text-sm text-[var(--color-text-muted)]">
-            暂无插件，先通过上方输入插件 ID 或商店链接安装。
+            {items.length?'无符合条件的插件':'暂无插件，请先通过上方入口安装。'}
           </div>
         ) : null}
       </div>
@@ -226,6 +244,7 @@ export function InstalledExtensionsList({ items, busyId, busyAction, updatingId,
 }
 
 export interface InstalledExtensionCardProps {
+  scope?: Scope
   item: BrowserExtension
   busy: boolean
   busyAction: 'toggle' | 'delete' | ''
@@ -236,7 +255,7 @@ export interface InstalledExtensionCardProps {
   onDelete: (item: BrowserExtension) => void
 }
 
-export function InstalledExtensionCard({ item, busy, busyAction, updating, onRestrictProfiles, onUpdate, onToggle, onDelete }: InstalledExtensionCardProps) {
+export function InstalledExtensionCard({ item, scope, busy, busyAction, updating, onRestrictProfiles, onUpdate, onToggle, onDelete }: InstalledExtensionCardProps) {
   const meta = getExtensionManifestMeta(item)
   const storeUrl = extensionStoreURL(item)
   const actionButtonClass = 'min-w-[72px] will-change-transform hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]'
@@ -257,6 +276,7 @@ export function InstalledExtensionCard({ item, busy, busyAction, updating, onRes
               <Badge variant={item.enabled ? 'success' : 'error'} size="sm" dot>
                 {item.enabled ? '已启用' : '已停用'}
               </Badge>
+              {scope && <span className="ps-badge">{{all:'全部',only:'仅指定',except:'排除指定',legacy:'沿用原设置'}[scope.mode]} · 已分配 {scope.assigned.length} 个</span>}
               {item.version ? <span className="text-xs text-[var(--color-text-muted)]">v{item.version}</span> : null}
               {meta.manifestVersion ? <span className="text-xs text-[var(--color-text-muted)]">MV{meta.manifestVersion}</span> : null}
             </div>
@@ -286,7 +306,7 @@ export function InstalledExtensionCard({ item, busy, busyAction, updating, onRes
           ) : null}
           <Button type="button" size="sm" variant="secondary" onClick={() => onRestrictProfiles(item)} className="min-w-[96px] will-change-transform hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]">
             <Users className="h-4 w-4" />
-            限制实例
+            适用范围
           </Button>
           <Button type="button" size="sm" variant="secondary" onClick={() => onUpdate(item)} disabled={updating} className={actionButtonClass}>
             <RotateCw className={`h-4 w-4 ${updating ? 'animate-spin' : ''}`} />

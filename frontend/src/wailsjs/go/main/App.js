@@ -350,10 +350,6 @@ export function BrowserProfileListByTag(arg1) {
   return window['go']['main']['App']['BrowserProfileListByTag'](arg1);
 }
 
-export function BrowserProfileSwitchProxy(arg1, arg2, arg3, arg4) {
-  return window['go']['main']['App']['BrowserProfileSwitchProxy'](arg1, arg2, arg3, arg4);
-}
-
 export function BrowserProfilePackageExport(arg1) {
   return window['go']['main']['App']['BrowserProfilePackageExport'](arg1);
 }
@@ -382,6 +378,10 @@ export function BrowserProfileSetKeywords(arg1, arg2) {
   return window['go']['main']['App']['BrowserProfileSetKeywords'](arg1, arg2);
 }
 
+export function BrowserProfileSwitchProxy(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['BrowserProfileSwitchProxy'](arg1, arg2, arg3, arg4);
+}
+
 export function BrowserProfileTrashCleanup() {
   return window['go']['main']['App']['BrowserProfileTrashCleanup']();
 }
@@ -392,18 +392,6 @@ export function BrowserProfileTrashList() {
 
 export function BrowserProfileUpdate(arg1, arg2) {
   return window['go']['main']['App']['BrowserProfileUpdate'](arg1, arg2);
-}
-
-export function BrowserProxyGatewayStatus(arg1) {
-  return window['go']['main']['App']['BrowserProxyGatewayStatus'](arg1);
-}
-
-export function BrowserProxyRoutingGet(arg1) {
-  return window['go']['main']['App']['BrowserProxyRoutingGet'](arg1);
-}
-
-export function BrowserProxyRoutingSave(arg1, arg2, arg3) {
-  return window['go']['main']['App']['BrowserProxyRoutingSave'](arg1, arg2, arg3);
 }
 
 export function BrowserProxyBatchCheckIPHealth(arg1, arg2) {
@@ -454,6 +442,10 @@ export function BrowserProxyFetchClashByURLWithProxy(arg1, arg2) {
   return window['go']['main']['App']['BrowserProxyFetchClashByURLWithProxy'](arg1, arg2);
 }
 
+export function BrowserProxyGatewayStatus(arg1) {
+  return window['go']['main']['App']['BrowserProxyGatewayStatus'](arg1);
+}
+
 export function BrowserProxyGroupCreate(arg1) {
   return window['go']['main']['App']['BrowserProxyGroupCreate'](arg1);
 }
@@ -492,6 +484,14 @@ export function BrowserProxyProbeBrowserPage(arg1) {
 
 export function BrowserProxyResolveLocation(arg1) {
   return window['go']['main']['App']['BrowserProxyResolveLocation'](arg1);
+}
+
+export function BrowserProxyRoutingGet(arg1) {
+  return window['go']['main']['App']['BrowserProxyRoutingGet'](arg1);
+}
+
+export function BrowserProxyRoutingSave(arg1, arg2, arg3) {
+  return window['go']['main']['App']['BrowserProxyRoutingSave'](arg1, arg2, arg3);
 }
 
 export function BrowserProxySubscriptionUserAgents() {
@@ -598,12 +598,60 @@ export function GetRunningInstances() {
   return window['go']['main']['App']['GetRunningInstances']();
 }
 
+export function InboxClear() {
+  return window['go']['main']['App']['InboxClear']();
+}
+
+export function InboxList() {
+  return window['go']['main']['App']['InboxList']();
+}
+
+export function InboxMarkRead(arg1) {
+  return window['go']['main']['App']['InboxMarkRead'](arg1);
+}
+
 export function InstallAutomationRuntime() {
   return window['go']['main']['App']['InstallAutomationRuntime']();
 }
 
 export function ListGroups() {
   return window['go']['main']['App']['ListGroups']();
+}
+
+export function LocalBackupCancelRestore() {
+  return window['go']['main']['App']['LocalBackupCancelRestore']();
+}
+
+export function LocalBackupChooseDirectory() {
+  return window['go']['main']['App']['LocalBackupChooseDirectory']();
+}
+
+export function LocalBackupCreate(arg1, arg2) {
+  return window['go']['main']['App']['LocalBackupCreate'](arg1, arg2);
+}
+
+export function LocalBackupHistory() {
+  return window['go']['main']['App']['LocalBackupHistory']();
+}
+
+export function LocalBackupPickArchive() {
+  return window['go']['main']['App']['LocalBackupPickArchive']();
+}
+
+export function LocalBackupPreview(arg1) {
+  return window['go']['main']['App']['LocalBackupPreview'](arg1);
+}
+
+export function LocalBackupRestore(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['LocalBackupRestore'](arg1, arg2, arg3, arg4);
+}
+
+export function LocalBackupSavePlan(arg1) {
+  return window['go']['main']['App']['LocalBackupSavePlan'](arg1);
+}
+
+export function LocalBackupVerify(arg1) {
+  return window['go']['main']['App']['LocalBackupVerify'](arg1);
 }
 
 export function MoveInstancesToGroup(arg1, arg2) {
@@ -626,12 +674,92 @@ export function OpenUserDataRoot() {
   return window['go']['main']['App']['OpenUserDataRoot']();
 }
 
+export function PersonalCleanMissing(arg1) {
+  return window['go']['main']['App']['PersonalCleanMissing'](arg1);
+}
+
+export function PersonalDNSGet() {
+  return window['go']['main']['App']['PersonalDNSGet']();
+}
+
+export function PersonalDNSSave(arg1) {
+  return window['go']['main']['App']['PersonalDNSSave'](arg1);
+}
+
+export function PersonalDeleteProxySet(arg1) {
+  return window['go']['main']['App']['PersonalDeleteProxySet'](arg1);
+}
+
+export function PersonalExtensionAssign(arg1, arg2, arg3) {
+  return window['go']['main']['App']['PersonalExtensionAssign'](arg1, arg2, arg3);
+}
+
+export function PersonalExtensionScopes() {
+  return window['go']['main']['App']['PersonalExtensionScopes']();
+}
+
+export function PersonalMissingNodes() {
+  return window['go']['main']['App']['PersonalMissingNodes']();
+}
+
+export function PersonalProxyChoices() {
+  return window['go']['main']['App']['PersonalProxyChoices']();
+}
+
+export function PersonalRefreshSource(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['PersonalRefreshSource'](arg1, arg2, arg3, arg4);
+}
+
+export function PersonalSaveProxyPolicy(arg1) {
+  return window['go']['main']['App']['PersonalSaveProxyPolicy'](arg1);
+}
+
+export function PersonalSaveProxySet(arg1) {
+  return window['go']['main']['App']['PersonalSaveProxySet'](arg1);
+}
+
+export function PersonalUpdateCancel() {
+  return window['go']['main']['App']['PersonalUpdateCancel']();
+}
+
+export function PersonalUpdateCheck() {
+  return window['go']['main']['App']['PersonalUpdateCheck']();
+}
+
+export function PersonalUpdateInstall(arg1) {
+  return window['go']['main']['App']['PersonalUpdateInstall'](arg1);
+}
+
+export function PersonalUpdateOnStart(arg1) {
+  return window['go']['main']['App']['PersonalUpdateOnStart'](arg1);
+}
+
+export function PersonalUpdatePort(arg1) {
+  return window['go']['main']['App']['PersonalUpdatePort'](arg1);
+}
+
+export function PersonalUpdateStatus() {
+  return window['go']['main']['App']['PersonalUpdateStatus']();
+}
+
 export function QuitAppOnly() {
   return window['go']['main']['App']['QuitAppOnly']();
 }
 
 export function ReloadConfig() {
   return window['go']['main']['App']['ReloadConfig']();
+}
+
+export function RuntimeCancelLaunch(arg1) {
+  return window['go']['main']['App']['RuntimeCancelLaunch'](arg1);
+}
+
+export function RuntimeQueue() {
+  return window['go']['main']['App']['RuntimeQueue']();
+}
+
+export function RuntimeSaveLimits(arg1) {
+  return window['go']['main']['App']['RuntimeSaveLimits'](arg1);
 }
 
 export function SaveAutomationRuntimeSettings(arg1, arg2) {

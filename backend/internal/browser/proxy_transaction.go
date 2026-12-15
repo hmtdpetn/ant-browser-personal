@@ -6,7 +6,7 @@ import (
 )
 
 var ErrProxyConflict = errors.New("代理列表已更改，请重新读取")
-var ErrProxyInUse = errors.New("代理仍被实例或代理链引用")
+var ErrProxyInUse = errors.New("代理仍被实例、回收站、虚拟组或代理链引用")
 
 func catalogRecord(p Proxy) Proxy {
 	p.LastLatencyMs = 0
@@ -19,6 +19,17 @@ func catalogRecord(p Proxy) Proxy {
 // ApplyCatalog applies just the diff. A concurrent UI edit or a failed
 // subscription import cannot leave a partly replaced proxy table.
 func (d *SQLiteProxyDAO) ApplyCatalog(before, after []Proxy, protectBindings bool) error {
+	return d.applyCatalog(before, after, protectBindings, "", nil, "")
+}
+
+func (d *SQLiteProxyDAO) ApplySubscription(before, after []Proxy, source string, present map[string]bool, stamp string) error {
+	if len(present) == 0 || source == "" || stamp == "" {
+		return ErrProxyConflict
+	}
+	return d.applyCatalog(before, after, true, source, present, stamp)
+}
+
+func (d *SQLiteProxyDAO) applyCatalog(before, after []Proxy, protectBindings bool, source string, present map[string]bool, stamp string) error {
 	tx, err := d.db.Begin()
 	if err != nil {
 		return err
@@ -46,7 +57,13 @@ func (d *SQLiteProxyDAO) ApplyCatalog(before, after []Proxy, protectBindings boo
 			return ErrProxyConflict
 		}
 		keep[p.ProxyId] = true
-		if old[p.ProxyId] == catalogRecord(p) {
+		prev, exists := old[p.ProxyId]
+		if exists && (prev.SourceID != p.SourceID || prev.SourceURL != p.SourceURL || prev.ProxyName != p.ProxyName || prev.ProxyConfig != p.ProxyConfig) {
+			if _, err = tx.Exec("DELETE FROM personal_missing_proxies WHERE proxy_id=?", p.ProxyId); err != nil {
+				return err
+			}
+		}
+		if prev == catalogRecord(p) {
 			continue
 		}
 		if p.GroupId != "" {
@@ -62,6 +79,13 @@ func (d *SQLiteProxyDAO) ApplyCatalog(before, after []Proxy, protectBindings boo
 	for id, p := range old {
 		if keep[id] {
 			continue
+		}
+		var used int
+		if err = tx.QueryRow("SELECT count(*) FROM personal_proxy_sets s, json_each(s.members) m WHERE m.value=?", id).Scan(&used); err != nil {
+			return err
+		}
+		if used != 0 {
+			return ErrProxyInUse
 		}
 		if protectBindings {
 			if strings.EqualFold(p.ProxyConfig, "direct://") || id == "__direct__" {
@@ -80,8 +104,29 @@ func (d *SQLiteProxyDAO) ApplyCatalog(before, after []Proxy, protectBindings boo
 				}
 			}
 		}
+		if _, err = tx.Exec("DELETE FROM personal_missing_proxies WHERE proxy_id=?", id); err != nil {
+			return err
+		}
 		if _, err = tx.Exec("DELETE FROM browser_proxies WHERE proxy_id=?", id); err != nil {
 			return err
+		}
+	}
+	if source != "" {
+		for _, p := range before {
+			if p.SourceID != source {
+				continue
+			}
+			if !keep[p.ProxyId] {
+				return ErrProxyConflict
+			}
+			if present[p.ProxyId] {
+				_, err = tx.Exec("DELETE FROM personal_missing_proxies WHERE proxy_id=?", p.ProxyId)
+			} else {
+				_, err = tx.Exec("INSERT OR IGNORE INTO personal_missing_proxies(proxy_id,source_id,missing_since) VALUES(?,?,?)", p.ProxyId, source, stamp)
+			}
+			if err != nil {
+				return err
+			}
 		}
 	}
 	return tx.Commit()

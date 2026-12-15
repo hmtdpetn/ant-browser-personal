@@ -23,6 +23,9 @@ func (m *Manager) Delete(profileId string) error {
 		log.Error("浏览器配置不存在", logger.F("profile_id", profileId))
 		return fmt.Errorf("profile not found")
 	}
+	if profile.Running || m.BrowserProcesses[profileId] != nil {
+		return fmt.Errorf("请先停止实例再移入回收站")
+	}
 	deletedAt := time.Now().Format(time.RFC3339)
 	if m.ProfileDAO != nil {
 		if err := m.ProfileDAO.SoftDelete(profileId, deletedAt); err != nil {
@@ -64,7 +67,6 @@ func (m *Manager) ListDeleted() []Profile {
 	m.InitData()
 	m.Mutex.Lock()
 	defer m.Mutex.Unlock()
-	m.cleanupExpiredTrashLocked(log)
 	if m.ProfileDAO == nil {
 		return []Profile{}
 	}
@@ -139,6 +141,9 @@ func (m *Manager) PermanentlyDelete(profileId string) error {
 	if err != nil {
 		return err
 	}
+	if profile.Running || m.BrowserProcesses[profileId] != nil {
+		return fmt.Errorf("不能彻底删除运行中的实例")
+	}
 	if strings.TrimSpace(profile.DeletedAt) == "" {
 		return fmt.Errorf("只能彻底删除回收站内的实例")
 	}
@@ -210,6 +215,9 @@ func (m *Manager) cleanupExpiredTrashLocked(log *logger.Logger) error {
 	}
 	cleaned := 0
 	for _, profile := range expired {
+		if profile.Running || m.BrowserProcesses[profile.ProfileId] != nil {
+			continue
+		}
 		resolvedDir := m.ResolveUserDataDir(profile)
 		dataDirExistedBefore := pathExists(resolvedDir)
 		if err := m.deleteProfileRelatedDataLocked(log, profile); err != nil {
@@ -266,6 +274,15 @@ func (m *Manager) cleanupExpiredTrashLocked(log *logger.Logger) error {
 func (m *Manager) deleteProfileRelatedDataLocked(log *logger.Logger, profile *Profile) error {
 	if profile == nil {
 		return nil
+	}
+	dir := m.ResolveUserDataDir(profile)
+	for id, other := range m.Profiles {
+		if id != profile.ProfileId && other != nil {
+			otherDir := m.ResolveUserDataDir(other)
+			if samePath(dir, otherDir) || isPathInside(otherDir, dir) || isPathInside(dir, otherDir) {
+				return fmt.Errorf("数据目录与其他实例重叠，拒绝彻底删除")
+			}
+		}
 	}
 	var firstErr error
 	if m.CodeProvider != nil {

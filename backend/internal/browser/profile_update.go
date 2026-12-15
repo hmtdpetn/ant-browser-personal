@@ -9,12 +9,16 @@ import (
 
 // Update 更新配置
 func (m *Manager) Update(profileId string, input ProfileInput) (*Profile, error) {
+	return m.UpdateWithProxyChoice(profileId, input, false)
+}
+
+func (m *Manager) UpdateWithProxyChoice(profileId string, input ProfileInput, manual bool) (*Profile, error) {
 	log := logger.New("Browser")
 	m.InitData()
 	m.Mutex.Lock()
 	defer m.Mutex.Unlock()
 
-	profile, exists := m.Profiles[profileId]
+	current, exists := m.Profiles[profileId]
 	if !exists {
 		log.Error("浏览器配置不存在", logger.F("profile_id", profileId))
 		return nil, fmt.Errorf("profile not found")
@@ -25,6 +29,8 @@ func (m *Manager) Update(profileId string, input ProfileInput) (*Profile, error)
 		return nil, err
 	}
 
+	candidate := *current
+	profile := &candidate
 	profile.ProfileName = input.ProfileName
 	profile.UserDataDir = input.UserDataDir
 	profile.CoreId = normalizeProfileCoreID(input.CoreId)
@@ -53,10 +59,26 @@ func (m *Manager) Update(profileId string, input ProfileInput) (*Profile, error)
 	profile.UpdatedAt = time.Now().Format(time.RFC3339)
 
 	log.Info("浏览器配置更新", logger.F("profile_id", profileId), logger.F("profile_name", input.ProfileName))
-	if err := m.SaveProfiles(); err != nil {
+	if dao, ok := m.ProfileDAO.(*SQLiteProfileDAO); ok && (manual || current.ProxyId != profile.ProxyId || current.ProxyConfig != profile.ProxyConfig) {
+		tx, err := dao.db.Begin()
+		if err != nil {
+			return nil, err
+		}
+		defer tx.Rollback()
+		if err = upsertProfile(tx, profile); err != nil {
+			return nil, err
+		}
+		if _, err = tx.Exec("DELETE FROM personal_proxy_policy WHERE profile_id=?", profileId); err != nil {
+			return nil, err
+		}
+		if err = tx.Commit(); err != nil {
+			return nil, err
+		}
+	} else if err := m.PersistChanges([]*Profile{profile}); err != nil {
 		return nil, err
 	}
-	return profile, nil
+	*current = *profile
+	return current, nil
 }
 
 // SetKeywords 设置实例关键字（独立接口，不影响其他字段）
@@ -66,16 +88,19 @@ func (m *Manager) SetKeywords(profileId string, keywords []string) (*Profile, er
 	m.Mutex.Lock()
 	defer m.Mutex.Unlock()
 
-	profile, exists := m.Profiles[profileId]
+	current, exists := m.Profiles[profileId]
 	if !exists {
 		return nil, fmt.Errorf("profile not found")
 	}
+	candidate := *current
+	profile := &candidate
 	profile.Keywords = append([]string{}, keywords...)
 	profile.UpdatedAt = time.Now().Format(time.RFC3339)
 
 	log.Info("关键字更新", logger.F("profile_id", profileId))
-	if err := m.SaveProfiles(); err != nil {
+	if err := m.PersistChanges([]*Profile{profile}); err != nil {
 		return nil, err
 	}
-	return profile, nil
+	*current = *profile
+	return current, nil
 }

@@ -38,6 +38,11 @@ func (a *App) prepareProfileProxyGateway(input browserStartInput, profile *Brows
 		a.stopProfileGateway(input.ProfileID)
 		return gateway.Status{}, fmt.Errorf("实例启动失败：代理网关未返回本地端口")
 	}
+	if input.ForceDirectProxy || input.hasTemporaryProxy() {
+		a.rememberManagedRoute(input.ProfileID, "")
+	} else {
+		a.rememberManagedRoute(input.ProfileID, proxyID)
+	}
 	return status, nil
 }
 
@@ -51,6 +56,11 @@ func (a *App) resolveGatewayProxySelection(input browserStartInput, profile *Bro
 	if input.hasTemporaryProxy() {
 		resolvedID, resolvedConfig, err := resolveTemporaryBrowserStartProxy(input.TemporaryProxyID, input.TemporaryProxyConfig, proxies)
 		return resolvedID, resolvedConfig, proxies, err
+	}
+	if selected, managed, e := a.policyNode(input.ProfileID, proxies); e != nil {
+		return "", "", nil, e
+	} else if managed {
+		return selected.ProxyId, selected.ProxyConfig, proxies, nil
 	}
 	if proxyID != "" {
 		for _, item := range proxies {

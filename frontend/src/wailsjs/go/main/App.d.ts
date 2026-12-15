@@ -6,7 +6,9 @@ import {backup} from '../models';
 import {config} from '../models';
 import {browser} from '../models';
 import {proxy} from '../models';
+import {gateway} from '../models';
 import {logger} from '../models';
+import {localbackup} from '../models';
 import {launchcode} from '../models';
 import {time} from '../models';
 
@@ -184,8 +186,6 @@ export function BrowserProfileList():Promise<Array<browser.Profile>>;
 
 export function BrowserProfileListByTag(arg1:string):Promise<Array<browser.Profile>>;
 
-export function BrowserProfileSwitchProxy(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<any>;
-
 export function BrowserProfilePackageExport(arg1:Array<string>):Promise<backend.ProfilePackageExportResult>;
 
 export function BrowserProfilePackageImport():Promise<backend.ProfilePackageImportResult>;
@@ -200,17 +200,13 @@ export function BrowserProfileSetCode(arg1:string,arg2:string):Promise<string>;
 
 export function BrowserProfileSetKeywords(arg1:string,arg2:Array<string>):Promise<browser.Profile>;
 
+export function BrowserProfileSwitchProxy(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<backend.BrowserProxySwitchResult>;
+
 export function BrowserProfileTrashCleanup():Promise<void>;
 
 export function BrowserProfileTrashList():Promise<Array<browser.Profile>>;
 
 export function BrowserProfileUpdate(arg1:string,arg2:browser.ProfileInput):Promise<browser.Profile>;
-
-export function BrowserProxyGatewayStatus(arg1:string):Promise<any>;
-
-export function BrowserProxyRoutingGet(arg1:string):Promise<any>;
-
-export function BrowserProxyRoutingSave(arg1:string,arg2:any,arg3:boolean):Promise<any>;
 
 export function BrowserProxyBatchCheckIPHealth(arg1:Array<string>,arg2:number):Promise<Array<backend.ProxyIPHealthResult>>;
 
@@ -236,6 +232,8 @@ export function BrowserProxyFetchClashByURLWithOptions(arg1:string,arg2:backend.
 
 export function BrowserProxyFetchClashByURLWithProxy(arg1:string,arg2:string):Promise<Record<string, any>>;
 
+export function BrowserProxyGatewayStatus(arg1:string):Promise<gateway.Status>;
+
 export function BrowserProxyGroupCreate(arg1:browser.ProxyGroupInput):Promise<browser.ProxyGroup>;
 
 export function BrowserProxyGroupDelete(arg1:string):Promise<void>;
@@ -255,6 +253,10 @@ export function BrowserProxyMoveToGroup(arg1:Array<string>,arg2:string):Promise<
 export function BrowserProxyProbeBrowserPage(arg1:backend.ProxyBrowserProbeRequest):Promise<backend.ProxyBrowserProbeResult>;
 
 export function BrowserProxyResolveLocation(arg1:string):Promise<backend.ProxyLocationResolveResult>;
+
+export function BrowserProxyRoutingGet(arg1:string):Promise<gateway.RoutingConfig>;
+
+export function BrowserProxyRoutingSave(arg1:string,arg2:gateway.RoutingConfig,arg3:boolean):Promise<gateway.Status>;
 
 export function BrowserProxySubscriptionUserAgents():Promise<Array<backend.ClashSubscriptionUserAgentOption>>;
 
@@ -308,9 +310,33 @@ export function GetProxyCheckSettings():Promise<config.ProxyCheckConfig>;
 
 export function GetRunningInstances():Promise<Array<browser.Profile>>;
 
+export function InboxClear():Promise<void>;
+
+export function InboxList():Promise<Array<backend.InboxItem>>;
+
+export function InboxMarkRead(arg1:number):Promise<void>;
+
 export function InstallAutomationRuntime():Promise<Record<string, any>>;
 
 export function ListGroups():Promise<Array<browser.GroupWithCount>>;
+
+export function LocalBackupCancelRestore():Promise<void>;
+
+export function LocalBackupChooseDirectory():Promise<string>;
+
+export function LocalBackupCreate(arg1:string,arg2:Array<string>):Promise<localbackup.Record>;
+
+export function LocalBackupHistory():Promise<backend.BackupHistory>;
+
+export function LocalBackupPickArchive():Promise<string>;
+
+export function LocalBackupPreview(arg1:string):Promise<backend.LocalRestorePreview>;
+
+export function LocalBackupRestore(arg1:string,arg2:string,arg3:boolean,arg4:Array<backend.LocalRestoreChoice>):Promise<string>;
+
+export function LocalBackupSavePlan(arg1:backend.BackupPlan):Promise<void>;
+
+export function LocalBackupVerify(arg1:string):Promise<localbackup.Record>;
 
 export function MoveInstancesToGroup(arg1:Array<string>,arg2:string):Promise<void>;
 
@@ -322,9 +348,49 @@ export function OpenUserDataDir(arg1:string):Promise<void>;
 
 export function OpenUserDataRoot():Promise<void>;
 
+export function PersonalCleanMissing(arg1:Array<backend.MissingNode>):Promise<number>;
+
+export function PersonalDNSGet():Promise<backend.PersonalDNS>;
+
+export function PersonalDNSSave(arg1:backend.PersonalDNS):Promise<void>;
+
+export function PersonalDeleteProxySet(arg1:string):Promise<void>;
+
+export function PersonalExtensionAssign(arg1:string,arg2:string,arg3:Array<string>):Promise<void>;
+
+export function PersonalExtensionScopes():Promise<Array<browser.ExtensionScope>>;
+
+export function PersonalMissingNodes():Promise<Array<backend.MissingNode>>;
+
+export function PersonalProxyChoices():Promise<backend.ProxyChoices>;
+
+export function PersonalRefreshSource(arg1:string,arg2:Array<string>,arg3:boolean,arg4:number):Promise<backend.SubscriptionRefresh>;
+
+export function PersonalSaveProxyPolicy(arg1:backend.ProxyPolicy):Promise<void>;
+
+export function PersonalSaveProxySet(arg1:backend.ProxySet):Promise<backend.ProxySet>;
+
+export function PersonalUpdateCancel():Promise<boolean>;
+
+export function PersonalUpdateCheck():Promise<backend.UpdateStatus>;
+
+export function PersonalUpdateInstall(arg1:string):Promise<void>;
+
+export function PersonalUpdateOnStart(arg1:boolean):Promise<void>;
+
+export function PersonalUpdatePort(arg1:number):Promise<void>;
+
+export function PersonalUpdateStatus():Promise<backend.UpdateStatus>;
+
 export function QuitAppOnly():Promise<void>;
 
 export function ReloadConfig():Promise<void>;
+
+export function RuntimeCancelLaunch(arg1:string):Promise<boolean>;
+
+export function RuntimeQueue():Promise<backend.QueueState>;
+
+export function RuntimeSaveLimits(arg1:backend.RuntimeLimits):Promise<void>;
 
 export function SaveAutomationRuntimeSettings(arg1:string,arg2:string):Promise<Record<string, any>>;
 

@@ -71,9 +71,14 @@ func (d *SQLiteCoreDAO) Upsert(core Core) error {
 
 // Delete 删除内核配置
 func (d *SQLiteCoreDAO) Delete(coreId string) error {
-	_, err := d.db.Exec(`DELETE FROM browser_cores WHERE core_id = ?`, coreId)
+	result, err := d.db.Exec(`DELETE FROM browser_cores WHERE core_id = ? AND NOT EXISTS (
+ SELECT 1 FROM browser_profiles WHERE core_id=browser_cores.core_id OR
+ (core_id='' AND browser_cores.is_default=1))`, coreId)
 	if err != nil {
 		return fmt.Errorf("删除内核配置失败: %w", err)
+	}
+	if n, e := result.RowsAffected(); e != nil || n == 0 {
+		return fmt.Errorf("找不到内核，或仍有实例使用它（含回收站），请先更换内核")
 	}
 	return nil
 }

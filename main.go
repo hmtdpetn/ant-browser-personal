@@ -105,6 +105,13 @@ func (a *App) BrowserExtensionInstallManualDownloadFile(fileName string) (backen
 }
 
 func main() {
+	if handled, err := backend.RunPersonalUpdateHelper(os.Args[1:], resolveBuildVersion()); handled {
+		if err != nil {
+			log.Printf("个人版更新未完成: %v", err)
+			os.Exit(1)
+		}
+		return
+	}
 	// 确定应用根目录：
 	// 1. 生产环境：exe 所在目录（快捷方式启动时 CWD 可能不对，需要修正）
 	// 2. dev 环境：wails dev 时 exe 可能在 temp 目录或 build/bin 目录，使用当前工作目录
@@ -210,7 +217,7 @@ func main() {
 	// 加载配置
 	cfg, err := backend.LoadConfig(backend.ResolveRuntimePath(appRoot, "config.yaml"))
 	if err != nil {
-		log.Printf("加载配置失败，使用默认配置: %v", err)
+		log.Printf("主窗口暂用默认尺寸，启动时将再次校验配置: %v", err)
 		cfg = backend.DefaultConfig()
 	}
 

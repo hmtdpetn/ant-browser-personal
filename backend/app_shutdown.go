@@ -11,6 +11,7 @@ import (
 )
 
 func (a *App) shutdown(ctx context.Context) {
+	a.stopPersonal()
 	log := logger.New("App")
 	if a.shouldStopRuntimeServicesOnShutdown() {
 		log.Info("应用正在关闭...")
@@ -28,6 +29,7 @@ func (a *App) GetInterceptor() *logger.MethodInterceptor {
 // ForceQuit 设置强制退出标志并调用 runtime.Quit
 func (a *App) ForceQuit() {
 	a.setQuitMode(quitModeFull)
+	a.stopPersonal()
 	a.stopRuntimeServices()
 	if a.ctx != nil {
 		runtime.Quit(a.ctx)

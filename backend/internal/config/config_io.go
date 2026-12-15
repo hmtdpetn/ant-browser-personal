@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"gopkg.in/yaml.v3"
 )
@@ -28,8 +29,31 @@ func Load(configPath string) (*Config, error) {
 	return &config, nil
 }
 
+var writeLock sync.Mutex
+
+// Use a sibling file so a power loss cannot leave a truncated YAML file.
+func writeConfigAtomically(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".ant-config-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err = tmp.Write(data); err == nil {
+		err = tmp.Sync()
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
+
 // Save 保存配置到文件
 func (c *Config) Save(configPath string) error {
+	writeLock.Lock()
+	defer writeLock.Unlock()
 	data, err := yaml.Marshal(c)
 	if err != nil {
 		return fmt.Errorf("序列化配置失败: %w", err)
@@ -38,7 +62,7 @@ func (c *Config) Save(configPath string) error {
 	if err := os.MkdirAll(filepath.Dir(configPath), 0o755); err != nil {
 		return fmt.Errorf("创建配置目录失败: %w", err)
 	}
-	if err := os.WriteFile(configPath, data, 0o644); err != nil {
+	if err := writeConfigAtomically(configPath, data); err != nil {
 		return fmt.Errorf("写入配置文件失败: %w", err)
 	}
 

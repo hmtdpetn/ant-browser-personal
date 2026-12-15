@@ -1,28 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../../../../shared/components'
 import type { BrowserProxy } from '../../types'
-import { fetchClashImportFromURL } from '../../api'
-import {
-  buildRefreshedSourceProxies,
-  collectURLImportSources,
-  parseClashImportText,
-  parseTimestampMs,
-  type URLImportSourceMeta,
-} from './helpers'
-import { applyIgnoredProxyNamesForSource, readSourceIgnoredProxyNames } from './storage'
+import { getGoApp } from '../../api/runtime'
+import { collectURLImportSources, parseTimestampMs } from './helpers'
+import { readSourceIgnoredProxyNames } from './storage'
 
 interface UseProxySourceRefreshOptions {
   proxies: BrowserProxy[]
   globalAutoRefreshEnabled: boolean
   globalRefreshInterval: number
-  saveProxies: (list: BrowserProxy[]) => Promise<void>
 }
 
 export function useProxySourceRefresh({
   proxies,
   globalAutoRefreshEnabled,
   globalRefreshInterval,
-  saveProxies,
 }: UseProxySourceRefreshOptions) {
   const [refreshingAllSources, setRefreshingAllSources] = useState(false)
   const [refreshingSourceIds, setRefreshingSourceIds] = useState<Set<string>>(new Set())
@@ -55,40 +47,16 @@ export function useProxySourceRefresh({
     })
 
     try {
-      const result = await fetchClashImportFromURL(meta.sourceUrl, {
-        userAgent: meta.sourceUserAgent,
-        fallbackEnabled: meta.sourceUserAgentFallback,
-      })
-      const parsed = parseClashImportText(result.content || '')
-      if (!parsed.length) {
-        throw new Error('订阅内容未解析到可用代理')
-      }
-      const ignoredNameMap = readSourceIgnoredProxyNames()
-      const sourceIgnoredNames = ignoredNameMap[sourceId] || []
-      const filteredParsed = applyIgnoredProxyNamesForSource(parsed, meta.sourceNamePrefix, sourceIgnoredNames)
-
-      const latest = proxiesRef.current
-      const oldSourceProxies = latest.filter(item => (item.sourceId || '').trim() === sourceId)
-      const refreshedAt = new Date().toISOString()
-      const effectiveMeta: URLImportSourceMeta = {
-        ...meta,
-        sourceAutoRefresh: globalAutoRefreshEnabled,
-        sourceRefreshIntervalM: globalRefreshInterval,
-      }
-      const refreshedSourceProxies = buildRefreshedSourceProxies(filteredParsed, oldSourceProxies, effectiveMeta, refreshedAt)
-
-      const merged = latest
-        .filter(item => (item.sourceId || '').trim() !== sourceId)
-        .concat(refreshedSourceProxies)
-
-      await saveProxies(merged)
+      const result = await getGoApp().PersonalRefreshSource(
+        sourceId, readSourceIgnoredProxyNames()[sourceId] || [], globalAutoRefreshEnabled, globalRefreshInterval,
+      )
       if (!silent) {
-        toast.success(`订阅刷新成功：${meta.sourceUrl}（${refreshedSourceProxies.length} 条）`)
+        toast.success(`已更新 ${result.updated} 个节点，新增 ${result.added} 个，保留 ${result.retained} 个待确认节点`)
       }
       return true
     } catch (error: any) {
       if (!silent) {
-        toast.error(error?.message || '订阅刷新失败')
+        toast.error(String(error?.message || error || '订阅刷新失败'))
       }
       return false
     } finally {
@@ -98,7 +66,7 @@ export function useProxySourceRefresh({
         return next
       })
     }
-  }, [globalAutoRefreshEnabled, globalRefreshInterval, saveProxies])
+  }, [globalAutoRefreshEnabled, globalRefreshInterval])
 
   const handleRefreshAllSources = useCallback(async (silent = false) => {
     const metas = collectURLImportSources(proxiesRef.current)

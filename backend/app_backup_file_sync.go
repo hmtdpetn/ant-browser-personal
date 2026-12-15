@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-func backupSyncDir(src, dst string, overwrite bool, stats *backupMergeStats, shouldSkip func(rel string) bool) error {
+func backupSyncDir(src, dst string, stats *backupMergeStats, shouldSkip func(rel string) bool) error {
 	if !backupPathExists(src) {
 		return nil
 	}
@@ -53,14 +53,6 @@ func backupSyncDir(src, dst string, overwrite bool, stats *backupMergeStats, sho
 			return err
 		}
 
-		if overwrite {
-			if err := backupCopyFile(path, target); err != nil {
-				return err
-			}
-			stats.Imported++
-			return nil
-		}
-
 		if _, err := os.Stat(target); os.IsNotExist(err) {
 			if err := backupCopyFile(path, target); err != nil {
 				return err
@@ -94,25 +86,22 @@ func backupCopyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	tmpPath := dst + ".tmp"
-	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode())
+	out, err := os.CreateTemp(filepath.Dir(dst), ".copy-*.tmp")
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		_ = os.Remove(tmpPath)
+	tmp := out.Name()
+	defer os.Remove(tmp)
+	if err = out.Chmod(info.Mode().Perm()); err == nil {
+		_, err = io.Copy(out, in)
+	}
+	if e := out.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
 		return err
 	}
-	if err := out.Close(); err != nil {
-		_ = os.Remove(tmpPath)
-		return err
-	}
-	if err := os.Rename(tmpPath, dst); err != nil {
-		_ = os.Remove(tmpPath)
-		return err
-	}
-	return nil
+	return os.Rename(tmp, dst)
 }
 
 func backupFilesSame(a, b string) (bool, error) {
@@ -153,29 +142,5 @@ func backupSHA256File(path string) (string, error) {
 
 func backupShouldSkipAppDBFile(rel string) bool {
 	r := strings.TrimSpace(filepath.ToSlash(rel))
-	return r == "app.db" || r == "app.db-wal" || r == "app.db-shm"
-}
-
-func backupRemoveContentsExcept(dir string, keep map[string]struct{}) error {
-	dir = strings.TrimSpace(dir)
-	if dir == "" {
-		return nil
-	}
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return err
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		p := filepath.Join(dir, entry.Name())
-		if backupPathInSet(p, keep) {
-			continue
-		}
-		if err := os.RemoveAll(p); err != nil {
-			return err
-		}
-	}
-	return nil
+	return r == "app.db" || r == "app.db-wal" || r == "app.db-shm" || r == "app.db-journal"
 }

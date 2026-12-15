@@ -107,6 +107,29 @@ func (d *SQLiteProfileDAO) GetById(profileId string) (*Profile, error) {
 
 // Upsert 新增或更新实例配置
 func (d *SQLiteProfileDAO) Upsert(profile *Profile) error {
+	return upsertProfile(d.db, profile)
+}
+
+func (d *SQLiteProfileDAO) UpsertMany(profiles []*Profile) error {
+	if len(profiles) == 0 {
+		return nil
+	}
+	tx, err := d.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, p := range profiles {
+		if err = upsertProfile(tx, p); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func upsertProfile(exec interface {
+	Exec(string, ...any) (sql.Result, error)
+}, profile *Profile) error {
 	fingerprintArgs, _ := json.Marshal(profile.FingerprintArgs)
 	launchArgs, _ := json.Marshal(profile.LaunchArgs)
 	tags, _ := json.Marshal(profile.Tags)
@@ -120,7 +143,7 @@ func (d *SQLiteProfileDAO) Upsert(profile *Profile) error {
 		profile.UpdatedAt = now
 	}
 
-	_, err := d.db.Exec(`
+	_, err := exec.Exec(`
 		INSERT INTO browser_profiles
 		  (profile_id, profile_name, user_data_dir, core_id, fingerprint_args,
 		   proxy_id, proxy_config, proxy_bind_source_id, proxy_bind_source_url, proxy_bind_name, proxy_bind_updated_at,

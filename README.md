@@ -1,12 +1,12 @@
-﻿# Ant Browser
+﻿# Ant Browser 个人版
 
 > 本仓库基于 [black-ant/Ant-Browser](https://github.com/black-ant/Ant-Browser) 二次开发。
 
 > 面向多账号隔离、代理绑定和本地环境管理的桌面浏览器工具（Windows / Linux / macOS unsigned）。
 
-[![Release](https://img.shields.io/github/v/release/black-ant/Ant-Browser?sort=semver)](https://github.com/black-ant/Ant-Browser/releases)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-blue)](https://github.com/black-ant/Ant-Browser/releases)
-[![Issues](https://img.shields.io/github/issues/black-ant/Ant-Browser)](https://github.com/black-ant/Ant-Browser/issues)
+[![Release](https://img.shields.io/github/v/release/hmtdpetn/ant-browser-personal?sort=semver)](https://github.com/hmtdpetn/ant-browser-personal/releases)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-blue)](https://github.com/hmtdpetn/ant-browser-personal/releases)
+[![Issues](https://img.shields.io/github/issues/hmtdpetn/ant-browser-personal)](https://github.com/hmtdpetn/ant-browser-personal/issues)
 
 ## 推荐内核项目
 
@@ -53,6 +53,14 @@ Ant Browser 适合以下场景：
 - 在本地保存配置和运行数据，便于自主控制
 
 ## 近期更新
+
+### 2.4.0 · 2026-12-15
+
+- [下载个人版](https://github.com/hmtdpetn/ant-browser-personal/releases/tag/v2.4.0) · [Windows 升级、备份与恢复说明](RELEASE-NOTES-2.4.0.md)
+- 便携版从 2.3.0 升级时先退出并备份，只替换 `ant-chrome.exe`。保留原配置、数据库、实例目录和连接器。首次启动自动创建迁移快照。
+- 新增本地备份计划、恢复预览、跨订阅虚拟组、插件适用范围、内核能力表和通知中心。失效测速不会触发删除。
+- 每个实例默认保持固定节点。自动策略和故障切换须单独启用。并发上限和额外启动间隔默认为 0。
+- 后续 Windows x64 便携版可从“运行与更新”手动检查个人仓库稳定版，其他平台使用对应发布包。
 
 ### 2.3.0 · 2026-12-15
 
@@ -224,7 +232,7 @@ Ant Browser 适合以下场景：
 
 ### 下载与运行
 
-1. 前往 Releases 页面下载最新版本：<https://github.com/black-ant/Ant-Browser/releases>
+1. 从 [个人版发布页](https://github.com/hmtdpetn/ant-browser-personal/releases) 获取对应平台的文件。
 2. 安装版直接运行 `AntBrowser-Setup-*.exe`
 3. 便携版解压后运行 `ant-chrome.exe`
 4. Linux 包下载后可直接安装 `ant-browser_<version>_<arch>.deb`，或解压 `tar.gz` 后运行 `ant-chrome`
@@ -397,8 +405,8 @@ chrome/
 
 ## 支持与反馈
 
-- Releases：<https://github.com/black-ant/Ant-Browser/releases>
-- Issues：<https://github.com/black-ant/Ant-Browser/issues>
+- Releases：<https://github.com/hmtdpetn/ant-browser-personal/releases>
+- Issues：<https://github.com/hmtdpetn/ant-browser-personal/issues>
 - 感谢以下社区的支持：<https://linux.do/>
 
 ## License

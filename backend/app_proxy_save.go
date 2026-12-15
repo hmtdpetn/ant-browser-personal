@@ -30,7 +30,7 @@ func (a *App) SaveBrowserProxies(proxies []BrowserProxy) error {
 		if err != nil {
 			return err
 		}
-		if err = dao.ApplyCatalog(before, normalized, false); err != nil {
+		if err = dao.ApplyCatalog(before, normalized, true); err != nil {
 			return err
 		}
 		a.reconcileProfileProxyBindings()

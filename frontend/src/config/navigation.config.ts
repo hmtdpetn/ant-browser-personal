@@ -25,6 +25,8 @@ export const navigationConfig: NavSection[] = [
   {
     title: '系统维护',
     items: [
+      { name: '本地备份', path: '/maintenance/backups', icon: 'Database' },
+      { name: '运行与更新', path: '/maintenance/system', icon: 'Activity' },
       { name: '系统设置', path: '/settings', icon: 'Settings' },
       { name: '文档中心', path: '/system/docs', icon: 'BookOpen' },
       { name: '日志查看', path: '/browser/logs', icon: 'FileText' },

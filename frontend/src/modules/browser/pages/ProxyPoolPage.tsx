@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ProxyTools } from '../../personal/ProxyTools'
+import { useChoices } from '../../personal/api'
 import { EventsOn } from '../../../wailsjs/runtime/runtime'
 import { toLatencyValue } from './proxyPool/storage'
 import { FolderInput, X } from 'lucide-react'
@@ -49,7 +51,8 @@ export function ProxyPoolPage() {
   const [loading, setLoading] = useState(true)
   const [groupSidebarCollapsed, setGroupSidebarCollapsed] = useState(() => {
     try {
-      return localStorage.getItem('ant-browser.proxy-groups.collapsed') === 'true'
+      const preference = localStorage.getItem('ant-browser.proxy-groups.collapsed')
+      return preference===null ? window.innerWidth < 1140 : preference==='true'
     } catch {
       return false
     }
@@ -162,7 +165,6 @@ export function ProxyPoolPage() {
     proxies,
     globalAutoRefreshEnabled,
     globalRefreshInterval,
-    saveProxies,
   })
 
   const {
@@ -245,8 +247,16 @@ export function ProxyPoolPage() {
     return EventsOn('proxy:catalog:changed', () => { void loadProxies() })
   }, [loadProxies, loadBrowserSettings])
 
+  const virtual = useChoices()
+  const [virtualId, setVirtualId] = useState('')
+  const virtualNodes = useMemo(() => {
+    const set = virtual.sets.find(s=>s.id===virtualId)
+    if(!set) return displayList
+    const allowed=new Set(set.members)
+    return displayList.filter(p=>allowed.has(p.proxyId))
+  }, [virtual.sets,virtualId,displayList])
   const { protocolOptions, filteredList } = useProxyPoolFilter({
-    displayList,
+    displayList: virtualNodes,
     filterProtocol,
     filterKeyword,
     groups,
@@ -390,7 +400,7 @@ export function ProxyPoolPage() {
     }
   }
   return (
-    <div className="space-y-5 animate-fade-in">
+    <div className="space-y-3 animate-fade-in">
       <ProxyPoolHeader
         checkingAllIPHealth={checkingAllIPHealth}
         currentConnectorStatus={currentCoreStatus?.message || '未知'}
@@ -407,13 +417,17 @@ export function ProxyPoolPage() {
         totalCount={filteredList.length}
       />
 
-      <div className={groupSidebarCollapsed ? 'grid items-start gap-3 lg:grid-cols-[56px_minmax(0,1fr)]' : 'grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]'}>
+      <ProxyTools sets={virtual.sets} nodes={proxies} selected={selectedIds} filter={virtualId}
+        missing={virtual.missing.length}
+        onFilter={id => {setVirtualId(id);setFilterGroupId('__all__');clearSelection()}}
+        onRefresh={async()=>{await virtual.reload();await loadProxies()}} />
+      <div className={groupSidebarCollapsed ? 'grid items-start gap-3 grid-cols-[56px_minmax(0,1fr)]' : 'grid items-start gap-4 lg:grid-cols-[236px_minmax(0,1fr)]'}>
         <ProxyGroupTreeNav
           groups={groups}
           selectedGroupId={filterGroupId}
           totalCount={proxies.length}
           ungroupedCount={proxies.filter(proxy => !proxy.groupId).length}
-          onSelectGroup={setFilterGroupId}
+          onSelectGroup={id=>{setVirtualId('');setFilterGroupId(id);clearSelection()}}
           onRefresh={loadProxies}
           collapsed={groupSidebarCollapsed}
           onToggleCollapsed={() => setGroupSidebarCollapsed(previous => !previous)}
@@ -450,6 +464,7 @@ export function ProxyPoolPage() {
             </div>
           )}
           <ProxyPoolTableCard
+            missingIds={virtual.missing}
             allFilteredSelected={allFilteredSelected}
             checkingIPHealthIds={checkingIPHealthIds}
             data={filteredList}
@@ -469,6 +484,7 @@ export function ProxyPoolPage() {
               setFilterProtocol('all')
               setFilterKeyword('')
               setFilterGroupId('__all__')
+              setVirtualId('')
               setFilterAvailableOnly(false)
             }}
             onDelete={handleDeleteClick}

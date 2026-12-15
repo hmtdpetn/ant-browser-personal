@@ -2,18 +2,10 @@
 
 package main
 
-import (
-	"os"
-	"path/filepath"
-	"strings"
-)
+import "path/filepath"
 
+// Use the same writable location as other controller-only temporary files.
+// Two independent portable copies must not activate each other's windows.
 func singleInstanceStateRoot(appRoot string) string {
-	if dir := strings.TrimSpace(os.Getenv("LOCALAPPDATA")); dir != "" {
-		return filepath.Join(dir, "Ant Browser")
-	}
-	if dir, err := os.UserConfigDir(); err == nil && strings.TrimSpace(dir) != "" {
-		return filepath.Join(dir, "Ant Browser")
-	}
-	return filepath.Join(appRoot, "data")
+	return filepath.Join(appRoot, "temp", "controller")
 }

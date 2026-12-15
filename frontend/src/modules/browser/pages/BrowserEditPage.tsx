@@ -706,13 +706,15 @@ export function BrowserEditPage() {
           </FormItem>
         </div>
         <p className="text-xs text-[var(--color-text-muted)] mt-2">
-          已移除手动代理输入，实例默认按代理池节点生效。
+          点击分组图标可从虚拟组中手选节点。更换固定代理会取消本实例的自动选择和故障切换。
           {formData.proxyId === '' && formData.proxyConfig ? ' 当前实例为接口自定义代理，未改动代理选择时会保持原值。' : ''}
         </p>
       </Card>
 
       <ProxyPickerModal
         open={proxyPickerOpen}
+        profileId={isCreate?undefined:id}
+        profileRunning={profileRunning}
         currentProxyId={formData.proxyId}
         onSelect={proxy => { handleChange('proxyId', proxy.proxyId); setLocationResult(null) }}
         onProxyListUpdated={handleProxyListUpdated}

@@ -7,6 +7,7 @@ import type { ProxyIPHealthResult } from '../../types'
 import { BUILTIN_PROXY_IDS, sourceHostLabel, type ProxyDisplayInfo } from './helpers'
 
 interface ProxyPoolTableCardProps {
+  missingIds: string[]
   allFilteredSelected: boolean
   checkingIPHealthIds: Set<string>
   data: ProxyDisplayInfo[]
@@ -51,6 +52,7 @@ interface ProxyPoolTableCardProps {
 }
 
 export function ProxyPoolTableCard({
+  missingIds,
   allFilteredSelected,
   checkingIPHealthIds,
   data,
@@ -178,6 +180,8 @@ export function ProxyPoolTableCard({
     )
   }
 
+  const [detailed,setDetailed] = useState(false)
+  const gone = useMemo(()=>new Set(missingIds),[missingIds])
   const columns = useMemo<TableColumn<ProxyDisplayInfo>[]>(() => [
     {
       key: 'checkbox',
@@ -194,7 +198,12 @@ export function ProxyPoolTableCard({
         />
       ),
     },
-    { key: 'proxyName', title: '代理名称', width: '180px', sortable: true },
+    { key: 'proxyName', title: '代理名称', width: detailed?'190px':undefined, sortable: true,
+      render:(_,record)=><div className="min-w-0">
+        <div className="truncate font-medium text-[var(--color-text-primary)]" title={record.proxyName}>{record.proxyName}</div>
+        {gone.has(record.proxyId) ? <span className="text-xs text-amber-600">原订阅已移除</span> :
+          !detailed && <div className="truncate ps-sub">{record.groupName||'未分组'}{record.sourceUrl?' · '+sourceHostLabel(record.sourceUrl):''}</div>}
+      </div> },
     {
       key: 'groupName',
       title: '分组',
@@ -211,7 +220,7 @@ export function ProxyPoolTableCard({
         const host = sourceHostLabel(record.sourceUrl)
         return (
           <div className="text-xs leading-5">
-            <div className="text-[var(--color-text-primary)] truncate" title={record.sourceUrl}>{host}</div>
+            <div className="text-[var(--color-text-primary)] truncate" title={host}>{host}</div>
             <div className="text-[var(--color-text-muted)]">
               {globalAutoRefreshEnabled ? `自动刷新 ${globalRefreshInterval} 分钟（全局）` : '手动刷新'}
             </div>
@@ -220,14 +229,18 @@ export function ProxyPoolTableCard({
       },
     },
     { key: 'type', title: '类型', width: '90px', sortable: true },
-    { key: 'server', title: '服务器', width: '180px', sortable: true },
+    { key: 'server', title: '服务器', width: detailed?'180px':undefined, sortable: true,
+      render:(_,record)=><div className="min-w-0">
+        <div className="truncate" title={record.server}>{record.server || '—'}</div>
+        {!detailed && <div className="truncate ps-sub">{record.type}{record.port?' · '+record.port:''}</div>}
+      </div> },
     { key: 'port', title: '端口', width: '80px', sortable: true, render: (value) => value || '-' },
     {
       key: 'latency',
       title: '延迟',
       width: '90px',
       sortable: true,
-      render: (_, record) => renderLatency(record),
+      render: (_, record) => <div>{renderLatency(record)}{!detailed && latencyEngineMap[record.proxyId] && <div>{renderLatencyEngine(record)}</div>}</div>,
     },
     {
       key: 'latencyEngine',
@@ -354,6 +367,8 @@ export function ProxyPoolTableCard({
       },
     },
   ], [
+    detailed,
+    gone,
     checkingIPHealthIds,
     globalAutoRefreshEnabled,
     globalRefreshInterval,
@@ -377,12 +392,12 @@ export function ProxyPoolTableCard({
 
   return (
     <Card>
-      <div className="flex items-center gap-3 mb-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4 whitespace-nowrap">
         <Input
           value={filterKeyword}
           onChange={event => onFilterKeywordChange(event.target.value)}
           placeholder="搜索名称或服务器..."
-          style={{ width: '220px' }}
+          style={{ width: '174px' }}
         />
         <select
           value={filterProtocol}
@@ -403,7 +418,7 @@ export function ProxyPoolTableCard({
             onChange={event => onFilterAvailableOnlyChange(event.target.checked)}
             className="w-4 h-4 rounded border-[var(--color-border-default)] accent-[var(--color-accent)] cursor-pointer"
           />
-          只展示可用
+          仅可用
         </label>
         <div className="flex items-center gap-2 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-2 py-1.5">
           <span className="text-xs text-[var(--color-text-muted)]">全局自动刷新</span>
@@ -422,6 +437,7 @@ export function ProxyPoolTableCard({
           />
           <span className="text-xs text-[var(--color-text-muted)]">分钟</span>
         </div>
+        <label className="ps-check"><input type="checkbox" checked={detailed} onChange={e=>setDetailed(e.target.checked)}/>详细列</label>
         <div className="flex-1" />
         {hasSelectableRows && (
           <label className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] cursor-pointer select-none">
@@ -451,7 +467,8 @@ export function ProxyPoolTableCard({
         )}
       </div>
       <Table
-        columns={columns}
+        className={detailed?'proxy-detailed':'proxy-slim'}
+        columns={detailed ? columns : columns.filter(c=>['checkbox','proxyName','server','latency','actions'].includes(c.key))}
         data={data}
         rowKey="proxyId"
         loading={loading}

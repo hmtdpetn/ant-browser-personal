@@ -181,5 +181,5 @@ func resolveProxyConfigForApp(proxyConfig string, proxies []BrowserProxy, proxyI
 
 // getLatestProxies 获取最新的代理列表，优先从数据库读取
 func (a *App) getLatestProxies() []BrowserProxy {
-	return browser.LatestProxiesWithFallback(a.browserMgr.ProxyDAO, a.config.Browser.Proxies)
+	return a.effectiveDNS(browser.LatestProxiesWithFallback(a.browserMgr.ProxyDAO, a.config.Browser.Proxies))
 }

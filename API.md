@@ -150,11 +150,18 @@ curl -H "X-Ant-Api-Key: replace-with-a-long-random-secret" http://127.0.0.1:1987
 | GET | `/api/proxies/{proxyId}` | 读取单个代理摘要。 |
 | POST | `/api/proxies` | 新建节点，必填 `proxyName`、`proxyConfig`，成功返回 201 和 `item`。 |
 | PUT | `/api/proxies/{proxyId}` | 更新提交的字段，保留其余字段。运行中需要立即切换出口时使用网关接口。 |
-| DELETE | `/api/proxies/{proxyId}` | 删除未被引用的普通节点。内置直连、实例绑定和代理链引用返回 409。 |
+| DELETE | `/api/proxies/{proxyId}` | 删除未被引用的普通节点。内置直连、实例绑定（含回收站）、虚拟组和代理链引用返回 409。 |
 | POST | `/api/proxies/speed-test` | 测试一个或多个节点，或测试一个分组的直属成员。 |
 | POST | `/api/proxy-subscriptions/{sourceId}/refresh` | 提交 `{}`，从已保存的来源刷新同名节点，保留节点 ID、分组与内核选择。 |
 
 写入节点时，`proxyConfig` 可使用单个代理 URI 或 Clash 节点 YAML 字符串。可选的 `preferredKernel` 接受 `auto`、`xray`、`sing-box`、`mihomo`。省略 `groupId` 将保留现有分组，传空字符串表示取消分组。用 `GET /api/proxy-groups` 查找分组 ID。
+
+### 2.4.0 兼容性说明
+
+- 代理分组 API 仍操作原有分类。跨来源虚拟组、备份、通知和更新由桌面控制器管理，不增加对外 HTTP 接口。
+- 订阅刷新只更新原有精确同名节点。成功响应的 `updated` 表示更新数，`retained` 表示原订阅不再列出但仍保留的节点数，`notImported` 表示未由 API 新增的节点数。重新出现时自动解除待确认标记。
+- 拉取失败、空列表、名字重复、没有任何精确匹配或数据校验失败时，不改节点和待确认列表。速度检测只写入测速结果。清理必须在桌面端预览并手动确认。
+- 只有用户为实例指定策略时才在启动阶段选择虚拟组成员。单次临时指定优先。显式切换固定代理会取消该实例的自动策略。开启运行上限后，启动请求可能在队列等待，可从“运行与更新”取消。
 
 ### 后台测速示例
 

@@ -80,6 +80,9 @@ func (m *SingBoxManager) resolveBinary() (string, error) {
 }
 
 func (m *SingBoxManager) buildConfig(key string, outbound map[string]interface{}, port int) (string, error) {
+	return m.buildConfigWithDNS(key, outbound, port, "")
+}
+func (m *SingBoxManager) buildConfigWithDNS(key string, outbound map[string]any, port int, rawDNS string) (string, error) {
 	baseDir := m.resolveWorkdir(key)
 	if err := os.MkdirAll(baseDir, 0755); err != nil {
 		return "", err
@@ -92,7 +95,7 @@ func (m *SingBoxManager) buildConfig(key string, outbound map[string]interface{}
 			"output":    filepath.Join(baseDir, "singbox.log"),
 			"timestamp": true,
 		},
-		"dns": defaultSingBoxDNSConfig(),
+		"dns": singBoxDNS(rawDNS),
 		"inbounds": []interface{}{
 			map[string]interface{}{
 				"type":        "socks",

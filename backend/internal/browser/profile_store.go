@@ -33,7 +33,8 @@ func (m *Manager) loadProfiles() {
 	if m.ProfileDAO != nil {
 		profiles, err := m.ProfileDAO.List()
 		if err != nil {
-			log.Error("从数据库加载实例配置失败", logger.F("error", err))
+			log.Error("从数据库加载实例配置失败，已阻止配置回写", logger.F("error", err))
+			return
 		} else {
 			for _, p := range profiles {
 				p.CoreId = normalizeProfileCoreID(p.CoreId)
@@ -95,21 +96,16 @@ func (m *Manager) loadProfiles() {
 	log.Info("浏览器配置从文件加载完成", logger.F("count", len(m.Profiles)))
 }
 
-// SaveProfiles 保存所有实例配置（DAO 模式：逐条 upsert）
+// SaveProfiles is reserved for true bulk operations. The caller owns Mutex.
 func (m *Manager) SaveProfiles() error {
 	log := logger.New("Browser")
 	if m.ProfileDAO != nil {
-		for _, profile := range m.Profiles {
-			profile.CoreId = normalizeProfileCoreID(profile.CoreId)
-			if err := m.ProfileDAO.Upsert(profile); err != nil {
-				log.Error("实例配置持久化失败", logger.F("profile_id", profile.ProfileId), logger.F("error", err))
-				return err
-			}
+		batch := make([]*Profile, 0, len(m.Profiles))
+		for _, p := range m.Profiles {
+			batch = append(batch, p)
 		}
-		log.Info("实例配置持久化成功", logger.F("count", len(m.Profiles)))
-		return nil
+		return m.PersistChanges(batch)
 	}
-
 	profiles := make([]ProfileConfig, 0, len(m.Profiles))
 	for _, profile := range m.Profiles {
 		profiles = append(profiles, ProfileConfig{
@@ -139,5 +135,48 @@ func (m *Manager) SaveProfiles() error {
 		return err
 	}
 	log.Info("浏览器配置持久化成功（文件）", logger.F("count", len(profiles)))
+	return nil
+}
+
+// PersistChanges persists a batch before publishing its copies to the live map.
+// The fallback supports the legacy config store and test stores.
+func (m *Manager) PersistChanges(batch []*Profile) error {
+	if len(batch) == 0 {
+		return nil
+	}
+	for _, p := range batch {
+		p.CoreId = normalizeProfileCoreID(p.CoreId)
+	}
+	if m.ProfileDAO == nil {
+		before := m.Profiles
+		clone := make(map[string]*Profile, len(before)+len(batch))
+		for k, v := range before {
+			clone[k] = v
+		}
+		for _, p := range batch {
+			clone[p.ProfileId] = p
+		}
+		m.Profiles = clone
+		defer func() { m.Profiles = before }()
+		return m.SaveProfiles()
+	}
+	if len(batch) == 1 {
+		return m.ProfileDAO.Upsert(batch[0])
+	}
+	if dao, ok := m.ProfileDAO.(interface{ UpsertMany([]*Profile) error }); ok {
+		return dao.UpsertMany(batch)
+	}
+	for _, p := range batch {
+		if err := m.ProfileDAO.Upsert(p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func (m *Manager) addProfile(p *Profile) error {
+	if err := m.PersistChanges([]*Profile{p}); err != nil {
+		return err
+	}
+	m.Profiles[p.ProfileId] = p
 	return nil
 }

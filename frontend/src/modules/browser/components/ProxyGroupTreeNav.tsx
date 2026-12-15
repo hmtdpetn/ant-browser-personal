@@ -39,7 +39,7 @@ function buildTree(groups: BrowserProxyGroupWithCount[]): TreeNode[] {
   groups.forEach(group => byId.set(group.groupId, {
     ...group,
     children: [],
-    subtreeCount: group.proxyCount,
+    subtreeCount: group.proxyCount || 0,
     level: 0,
   }))
   const roots: TreeNode[] = []
@@ -54,7 +54,7 @@ function buildTree(groups: BrowserProxyGroupWithCount[]): TreeNode[] {
     let sum = 0
     nodes.forEach(node => {
       node.level = level
-      node.subtreeCount = node.proxyCount + finalize(node.children, level + 1)
+      node.subtreeCount = (node.proxyCount || 0) + finalize(node.children, level + 1)
       sum += node.subtreeCount
     })
     return sum
@@ -236,14 +236,14 @@ export function ProxyGroupTreeNav({
   }
 
   return (
-    <aside className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] shadow-sm lg:sticky lg:top-0 lg:max-h-[calc(100vh-190px)]">
+    <aside className="flex min-h-[180px] lg:min-h-[360px] flex-col overflow-hidden rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] shadow-sm lg:sticky lg:top-0 lg:max-h-[calc(100vh-190px)]">
       <div className="border-b border-[var(--color-border-muted)] bg-gradient-to-br from-sky-500/10 via-transparent to-transparent p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500"><Waypoints className="h-5 w-5" /></span>
             <div>
               <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">代理分组</h2>
-              <p className="text-[11px] text-[var(--color-text-muted)]">文件夹层级管理</p>
+              <p className="text-[11px] text-[var(--color-text-muted)]">按分类筛选</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
