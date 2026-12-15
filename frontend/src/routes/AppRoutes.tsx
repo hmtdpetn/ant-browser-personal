@@ -1,6 +1,12 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { lazyNamed } from "./lazyNamed";
 
+import "../modules/personal/personal.css";
+
+const BackupsPage = lazyNamed(() => import("../modules/personal/BackupsPage"), "BackupsPage");
+const SystemPage = lazyNamed(() => import("../modules/personal/SystemPage"), "SystemPage");
+const InboxPage = lazyNamed(() => import("../modules/personal/InboxPage"), "InboxPage");
+
 const SettingsPage = lazyNamed(
   () => import("../modules/settings/SettingsPage"),
   "SettingsPage",
@@ -72,6 +78,9 @@ export function AppRoutes() {
       <Route path="/" element={<Navigate to="/browser/list" replace />} />
       <Route path="/charts" element={<ChartsPage />} />
       <Route path="/settings" element={<SettingsPage />} />
+      <Route path="/maintenance/backups" element={<BackupsPage />} />
+      <Route path="/maintenance/system" element={<SystemPage />} />
+      <Route path="/maintenance/inbox" element={<InboxPage />} />
       <Route path="/profile" element={<ProfilePage />} />
       <Route path="/browser/list" element={<BrowserListPage />} />
       <Route path="/browser/detail/:id" element={<BrowserDetailPage />} />

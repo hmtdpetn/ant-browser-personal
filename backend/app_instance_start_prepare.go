@@ -214,7 +214,9 @@ func (a *App) prepareBrowserLaunchContext(input browserStartInput, profile *Brow
 
 	proxyChanged := a.browserMgr.ApplyDefaults(profile)
 	if proxyChanged {
-		_ = a.browserMgr.SaveProfiles()
+		if err := a.browserMgr.PersistChanges([]*BrowserProfile{profile}); err != nil {
+			return nil, nil, nil, "", "", err
+		}
 	}
 
 	chromeBinaryPath, err := a.browserMgr.ResolveChromeBinary(profile)

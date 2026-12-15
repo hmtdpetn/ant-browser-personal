@@ -37,7 +37,7 @@ import {
   importFullBrowserBackup,
 } from '../api'
 
-type BackupLoadingMode = 'none' | 'export' | 'import-merge' | 'import-reset'
+type BackupLoadingMode = 'none' | 'export' | 'import-merge'
 
 const directProxyID = '__direct__'
 
@@ -416,14 +416,13 @@ export function BrowserListPage() {
     }
   }
 
-  const handleImportFullBackup = async (resetFirst: boolean) => {
+  const handleImportFullBackup = async () => {
     if (backupLoadingMode !== 'none') return
-    const mode: BackupLoadingMode = resetFirst ? 'import-reset' : 'import-merge'
-    setBackupLoadingMode(mode)
+    setBackupLoadingMode('import-merge')
     try {
-      const result = await importFullBrowserBackup(resetFirst)
+      const result = await importFullBrowserBackup(false)
       if (result.cancelled) return
-      toast.success(result.message || (resetFirst ? '备份已恢复' : '备份已合并'))
+      toast.success(result.message || '备份已合并')
       setSelectedIds(new Set())
       setBackupModalOpen(false)
       await loadProfiles()
@@ -646,14 +645,13 @@ export function BrowserListPage() {
           <BrowserBackupModal
             open={backupModalOpen}
             runningCount={runningCount}
-            selectedCount={selectedIds.size}
+            selectedIds={Array.from(selectedIds)}
             selectedExporting={profilePackageBusy}
             loadingMode={backupLoadingMode}
             onClose={() => setBackupModalOpen(false)}
             onExportSelected={() => { void handleBatchExport() }}
             onExportFull={() => { void handleExportFullBackup() }}
-            onImportMerge={() => { void handleImportFullBackup(false) }}
-            onImportReset={() => { void handleImportFullBackup(true) }}
+            onImportMerge={() => { void handleImportFullBackup() }}
           />
 
           <BrowserProfilesPanel
@@ -691,6 +689,7 @@ export function BrowserListPage() {
 
       <ProxyPickerModal
         open={!!proxyPickerProfile}
+        profileId={proxyPickerProfile?.profileId}
         currentProxyId={proxyPickerProfile?.proxyId || directProxyID}
         title={proxyPickerProfile ? `切换代理：${proxyPickerProfile.profileName}` : '切换代理'}
         profileRunning={proxyPickerProfile?.running || false}

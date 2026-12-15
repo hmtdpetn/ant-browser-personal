@@ -130,6 +130,8 @@ func (a *App) markProfileStoppedLocked(profileId string, profile *BrowserProfile
 	if profile == nil {
 		return
 	}
+	a.personal.gate.setRunning(profileId, false)
+	a.rememberManagedRoute(profileId, "")
 	profile.Running = false
 	profile.DebugReady = false
 	profile.Pid = 0

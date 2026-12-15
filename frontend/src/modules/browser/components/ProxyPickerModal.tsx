@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useChoices } from '../../personal/api'
+import { PolicyDialog, policyNames } from '../../personal/PolicyDialog'
 import { GitBranch, Plus, Search, Wifi, X } from 'lucide-react'
 import { ConfirmModal, Switch, toast } from '../../../shared/components'
 import type { BrowserProxy } from '../types'
@@ -12,6 +14,7 @@ import { ALL_GROUP, BATCH_TEST_CONCURRENCY, DIRECT_PROXY_ID, INITIAL_CHAIN_EDIT_
 
 interface ProxyPickerModalProps {
   open: boolean
+  profileId?: string
   currentProxyId: string
   title?: string
   profileRunning?: boolean
@@ -23,7 +26,13 @@ interface ProxyPickerModalProps {
   onProxyTested?: (proxyId: string, result: SpeedResult) => void
 }
 
-export function ProxyPickerModal({ open, currentProxyId, title = '从代理池选择', profileRunning = false, onSelect, onClose, onOpenRouting, onProxyListUpdated, onProxyDeleted, onProxyTested }: ProxyPickerModalProps) {
+export function ProxyPickerModal({ open, profileId, currentProxyId, title = '从代理池选择', profileRunning = false, onSelect, onClose, onOpenRouting, onProxyListUpdated, onProxyDeleted, onProxyTested }: ProxyPickerModalProps) {
+  const data=useChoices()
+  const [policyOpen,setPolicyOpen]=useState(false)
+  const [virtualId,setVirtualId]=useState('')
+  const policy=data.policies.find(p=>p.profileId===profileId)
+  const activeId=profileId ? data.active?.[profileId] || currentProxyId : currentProxyId
+  const selectedSet=data.sets.find(s=>s.id===virtualId)
   const [groups, setGroups] = useState<string[]>([])
   const [allProxies, setAllProxies] = useState<BrowserProxy[]>([])
   const [selectedGroup, setSelectedGroup] = useState<string>(ALL_GROUP)
@@ -74,6 +83,9 @@ export function ProxyPickerModal({ open, currentProxyId, title = '从代理池�
   useEffect(() => {
     if (!open) return
     setSelectedGroup(ALL_GROUP)
+    setVirtualId('')
+    setPolicyOpen(false)
+    void data.reload()
     setSearch('')
     setSpeedMap({})
     setTestingIds(new Set())
@@ -87,7 +99,10 @@ export function ProxyPickerModal({ open, currentProxyId, title = '从代理池�
 
   const displayProxies = useMemo(() => {
     let list = allProxies
-    if (selectedGroup !== ALL_GROUP) {
+    if (selectedSet) {
+      const members=new Set(selectedSet.members)
+      list=list.filter(proxy=>members.has(proxy.proxyId))
+    } else if (selectedGroup !== ALL_GROUP) {
       list = list.filter(proxy => proxy.groupName === selectedGroup)
     }
     if (search.trim()) {
@@ -129,7 +144,7 @@ export function ProxyPickerModal({ open, currentProxyId, title = '从代理池�
         proxy,
         displayConfig: formatProxyConfigForDisplay(proxy.proxyConfig),
       }))
-  }, [selectedGroup, search, allProxies, speedMap])
+  }, [selectedSet,selectedGroup, search, allProxies, speedMap])
 
   const groupCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -351,14 +366,19 @@ export function ProxyPickerModal({ open, currentProxyId, title = '从代理池�
 
         <div className="flex flex-1 min-h-0">
           <div className="w-44 border-r border-[var(--color-border)] flex flex-col py-2 overflow-y-auto shrink-0 bg-[var(--color-bg-muted)]">
-            <GroupItem label="全部" active={selectedGroup === ALL_GROUP} count={allProxies.length} onClick={() => setSelectedGroup(ALL_GROUP)} />
+            <GroupItem label="全部" active={!selectedSet && selectedGroup === ALL_GROUP} count={allProxies.length} onClick={() => {setSelectedGroup(ALL_GROUP);setVirtualId('')}} />
+            {!!data.sets.length && <>
+              <span className="px-3 pt-3 pb-1 ps-sub">虚拟组</span>
+              {data.sets.map(s=><GroupItem key={s.id} label={s.name} active={s.id===virtualId} count={s.members.length} onClick={()=>setVirtualId(s.id)}/>)}
+              <span className="px-3 pt-3 pb-1 ps-sub">原有分类</span>
+            </>}
             {groups.map(groupName => (
               <GroupItem
                 key={groupName}
                 label={groupName}
-                active={selectedGroup === groupName}
+                active={!selectedSet && selectedGroup === groupName}
                 count={groupCounts.get(groupName) || 0}
-                onClick={() => setSelectedGroup(groupName)}
+                onClick={() => {setSelectedGroup(groupName);setVirtualId('')}}
               />
             ))}
             {groups.length === 0 && <p className="text-xs text-[var(--color-text-muted)] px-3 py-2">暂无分组</p>}
@@ -403,7 +423,7 @@ export function ProxyPickerModal({ open, currentProxyId, title = '从代理池�
                   <ProxyRow
                     key={item.proxy.proxyId}
                     proxy={item.proxy}
-                    selected={item.proxy.proxyId === currentProxyId}
+                    selected={item.proxy.proxyId === activeId}
                     testing={testingIds.has(item.proxy.proxyId)}
                     speedResult={speedMap[item.proxy.proxyId]}
                     displayConfig={item.displayConfig}
@@ -419,7 +439,10 @@ export function ProxyPickerModal({ open, currentProxyId, title = '从代理池�
         </div>
 
         <div className="flex flex-wrap items-center gap-3 border-t border-[var(--color-border)] px-5 py-3 text-xs text-[var(--color-text-muted)]">
-          <span>共 {displayProxies.length} 条，点击行即选中</span>
+          <span>共 {displayProxies.length} 条{policy?' · 手选节点后恢复固定绑定':'，点击行即选中'}</span>
+          {profileId && <button type="button" className="shrink-0 px-2 py-1.5 rounded-lg border border-[var(--color-border-default)] hover:bg-[var(--color-bg-muted)]" onClick={()=>setPolicyOpen(true)}>
+            策略 · {policy ? policyNames[policy.mode] : '固定节点'}
+          </button>}
           {profileRunning && (
             <label className="ml-auto flex items-center gap-2 text-[var(--color-text-secondary)]">
               <Switch checked={forceDisconnect} onChange={setForceDisconnect} />
@@ -439,6 +462,10 @@ export function ProxyPickerModal({ open, currentProxyId, title = '从代理池�
         </div>
       </div>
 
+      {policyOpen && profileId && <div onClick={e=>e.stopPropagation()}>
+        <PolicyDialog profileId={profileId} running={profileRunning} fixedId={currentProxyId} nodes={allProxies} data={data}
+          onClose={()=>setPolicyOpen(false)} onSaved={()=>{setPolicyOpen(false);onClose()}} />
+      </div>}
       <ProxyImportModal
         open={importOpen}
         onClose={() => setImportOpen(false)}

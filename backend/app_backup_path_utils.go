@@ -6,14 +6,6 @@ import (
 	"strings"
 )
 
-func backupPathInSet(path string, set map[string]struct{}) bool {
-	if len(set) == 0 {
-		return false
-	}
-	_, ok := set[backupNormalizePath(path)]
-	return ok
-}
-
 func backupNormalizePath(path string) string {
 	return strings.ToLower(filepath.Clean(strings.TrimSpace(path)))
 }
@@ -37,29 +29,4 @@ func backupPathWithin(path, root string) bool {
 		r += string(filepath.Separator)
 	}
 	return strings.HasPrefix(p, r)
-}
-
-func backupIsNoSuchTableError(err error) bool {
-	if err == nil {
-		return false
-	}
-	return strings.Contains(strings.ToLower(err.Error()), "no such table")
-}
-
-func backupUniqueNonEmpty(list []string) []string {
-	seen := map[string]struct{}{}
-	out := make([]string, 0, len(list))
-	for _, item := range list {
-		item = strings.TrimSpace(item)
-		if item == "" {
-			continue
-		}
-		key := backupNormalizePath(item)
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		out = append(out, item)
-	}
-	return out
 }

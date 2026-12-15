@@ -9,12 +9,9 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// BackupInitializeSystem 初始化系统到最开始状态。
+// Keep the v2.3 binding for older clients, but never clear a live installation.
 func (a *App) BackupInitializeSystem() (map[string]interface{}, error) {
-	a.maintenanceMu.Lock()
-	defer a.maintenanceMu.Unlock()
-
-	return a.backupInitializeLocked(true)
+	return nil, fmt.Errorf("个人版已停用破坏性初始化，请使用本地备份中的分步恢复")
 }
 
 // BackupExportPackage 导出全量配置与数据到 ZIP。
@@ -25,6 +22,12 @@ func (a *App) BackupExportPackage() (map[string]interface{}, error) {
 	if a.ctx == nil {
 		return nil, fmt.Errorf("应用上下文未初始化")
 	}
+	a.reconcileProfileRuntimeFromGateway()
+	release, err := a.personal.gate.pauseWhenIdle("正在导出旧版备份")
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	a.backupEmitExportProgress("starting", 0, "等待选择导出路径...")
 
 	defaultName := fmt.Sprintf("ant-chrome-backup-%s.zip", time.Now().Format("20060102-150405"))
@@ -73,9 +76,13 @@ func (a *App) BackupExportPackage() (map[string]interface{}, error) {
 }
 
 // BackupImportPackage 从 ZIP 加载配置与数据。
-// resetFirst=true: 先初始化，再全量导入。
+// resetFirst=true: 不再支持先清空数据。
 // resetFirst=false: 直接导入并执行判重合并。
 func (a *App) BackupImportPackage(resetFirst bool) (map[string]interface{}, error) {
+	if resetFirst {
+		return nil, fmt.Errorf("旧版备份只允许合并导入")
+	}
+
 	a.maintenanceMu.Lock()
 	defer a.maintenanceMu.Unlock()
 

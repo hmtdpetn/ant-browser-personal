@@ -47,7 +47,7 @@ export function Modal({
         style={{ width, maxWidth: '90vw' }}
         role="dialog"
         aria-modal="true"
-        aria-label={title || '???'}
+        aria-label={title || '对话框'}
         onClick={(event) => event.stopPropagation()}
       >
         {(title || closable) && (
@@ -62,7 +62,7 @@ export function Modal({
                 type="button"
                 onClick={onClose}
                 className="ml-auto rounded-lg p-1.5 text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-text-primary)]"
-                aria-label="??"
+                aria-label="关闭"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -100,10 +100,10 @@ export function ConfirmModal({
   open,
   onClose,
   onConfirm,
-  title = '??',
+  title = '确认操作',
   content,
-  confirmText = '??',
-  cancelText = '??',
+  confirmText = '确认',
+  cancelText = '取消',
   danger = false,
 }: ConfirmModalProps) {
   return (

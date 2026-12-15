@@ -7,7 +7,15 @@ import (
 )
 
 func (a *App) backupImportFromPathLocked(zipPath string, resetFirst bool) (map[string]interface{}, error) {
-	a.backupStopRuntimeForMaintenance()
+	if resetFirst {
+		return nil, fmt.Errorf("已拒绝清空本机数据")
+	}
+	a.reconcileProfileRuntimeFromGateway()
+	release, err := a.personal.gate.pauseWhenIdle("正在合并旧格式备份")
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	a.backupEmitImportProgress("preparing", 10, "正在解压并校验备份包...")
 
 	extractRoot, manifest, err := backupExtractAndValidate(zipPath)
@@ -15,20 +23,19 @@ func (a *App) backupImportFromPathLocked(zipPath string, resetFirst bool) (map[s
 		return nil, err
 	}
 	defer os.RemoveAll(extractRoot)
+	if a.db == nil {
+		return nil, fmt.Errorf("数据库未就绪")
+	}
+	if err = a.db.Snapshot(a.resolveAppPath("backups/upgrades/before-legacy-import-" + generateUUID() + ".db")); err != nil {
+		return nil, err
+	}
+	a.backupStopRuntimeForMaintenance()
 	a.backupEmitImportProgress("preparing", 20, "备份包校验通过，开始加载数据...")
 
 	componentEntries := backupDetectPresentManifestEntries(extractRoot, manifest)
 	issueTracker := newBackupImportTracker(componentEntries)
 
 	stats := &backupMergeStats{}
-
-	if resetFirst {
-		a.backupEmitImportProgress("preparing", 30, "正在初始化系统数据...")
-		if _, err := a.backupInitializeLocked(false); err != nil {
-			return nil, err
-		}
-		a.backupEmitImportProgress("preparing", 40, "初始化完成，继续加载备份内容...")
-	}
 
 	payloadRoot := filepath.Join(extractRoot, "payload")
 	a.backupEmitImportProgress("importing", 50, "正在解析备份配置...")
@@ -64,7 +71,7 @@ func (a *App) backupImportFromPathLocked(zipPath string, resetFirst bool) (map[s
 	}
 
 	a.backupEmitImportProgress("importing", 86, "正在同步文件数据...")
-	a.backupImportFileTrees(payloadRoot, incomingCfg, resetFirst, stats, issueTracker.RecordIssue)
+	a.backupImportFileTrees(payloadRoot, incomingCfg, stats, issueTracker.RecordIssue)
 
 	a.backupEmitImportProgress("importing", 94, "正在刷新运行时配置...")
 	if err := a.backupReloadAfterMutation(); err != nil {

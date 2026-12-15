@@ -365,6 +365,85 @@ export namespace backend {
 	        this.bodyJson = source["bodyJson"];
 	    }
 	}
+	export class BackupPlan {
+	    directory: string;
+	    daily: boolean;
+	    dailyTime: string;
+	    everyDays: number;
+	    weekly: boolean;
+	    weekday: number;
+	    weeklyTime: string;
+	    profileIds: string[];
+	    keepLight: number;
+	    keepFull: number;
+	    maxGB: number;
+	    dailySince: string;
+	    weeklySince: string;
+
+	    static createFrom(source: any = {}) {
+	        return new BackupPlan(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.directory = source["directory"];
+	        this.daily = source["daily"];
+	        this.dailyTime = source["dailyTime"];
+	        this.everyDays = source["everyDays"];
+	        this.weekly = source["weekly"];
+	        this.weekday = source["weekday"];
+	        this.weeklyTime = source["weeklyTime"];
+	        this.profileIds = source["profileIds"];
+	        this.keepLight = source["keepLight"];
+	        this.keepFull = source["keepFull"];
+	        this.maxGB = source["maxGB"];
+	        this.dailySince = source["dailySince"];
+	        this.weeklySince = source["weeklySince"];
+	    }
+	}
+	export class BackupHistory {
+	    problem: string;
+	    plan: BackupPlan;
+	    records: localbackup.Record[];
+	    lastLight: string;
+	    lastFull: string;
+	    active: string;
+	    pending: string;
+
+	    static createFrom(source: any = {}) {
+	        return new BackupHistory(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.problem = source["problem"];
+	        this.plan = this.convertValues(source["plan"], BackupPlan);
+	        this.records = this.convertValues(source["records"], localbackup.Record);
+	        this.lastLight = source["lastLight"];
+	        this.lastFull = source["lastFull"];
+	        this.active = source["active"];
+	        this.pending = source["pending"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
 	export class BookmarkSyncResult {
 	    total: number;
 	    synced: number;
@@ -439,40 +518,6 @@ export namespace backend {
 	        this.query = source["query"];
 	        this.useProxy = source["useProxy"];
 	        this.proxyConfig = source["proxyConfig"];
-	    }
-	}
-	export class ClashSubscriptionFetchOptions {
-	    proxyId: string;
-	    userAgent: string;
-	    fallbackEnabled: boolean;
-
-	    static createFrom(source: any = {}) {
-	        return new ClashSubscriptionFetchOptions(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.proxyId = source["proxyId"];
-	        this.userAgent = source["userAgent"];
-	        this.fallbackEnabled = source["fallbackEnabled"];
-	    }
-	}
-	export class ClashSubscriptionUserAgentOption {
-	    id: string;
-	    label: string;
-	    userAgent: string;
-	    source: string;
-
-	    static createFrom(source: any = {}) {
-	        return new ClashSubscriptionUserAgentOption(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.id = source["id"];
-	        this.label = source["label"];
-	        this.userAgent = source["userAgent"];
-	        this.source = source["source"];
 	    }
 	}
 	export class BrowserFingerprintCapabilityRow {
@@ -700,6 +745,74 @@ export namespace backend {
 	}
 
 
+	export class BrowserProxySwitchResult {
+	    profile?: browser.Profile;
+	    gateway: gateway.Status;
+	    appliedLive: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new BrowserProxySwitchResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.profile = this.convertValues(source["profile"], browser.Profile);
+	        this.gateway = this.convertValues(source["gateway"], gateway.Status);
+	        this.appliedLive = source["appliedLive"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ClashSubscriptionFetchOptions {
+	    proxyId: string;
+	    userAgent: string;
+	    fallbackEnabled: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new ClashSubscriptionFetchOptions(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.proxyId = source["proxyId"];
+	        this.userAgent = source["userAgent"];
+	        this.fallbackEnabled = source["fallbackEnabled"];
+	    }
+	}
+	export class ClashSubscriptionUserAgentOption {
+	    id: string;
+	    label: string;
+	    userAgent: string;
+	    source: string;
+
+	    static createFrom(source: any = {}) {
+	        return new ClashSubscriptionUserAgentOption(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.label = source["label"];
+	        this.userAgent = source["userAgent"];
+	        this.source = source["source"];
+	    }
+	}
 	export class CookieInfo {
 	    name: string;
 	    value: string;
@@ -724,6 +837,139 @@ export namespace backend {
 	        this.httpOnly = source["httpOnly"];
 	        this.secure = source["secure"];
 	        this.sameSite = source["sameSite"];
+	    }
+	}
+	export class InboxItem {
+	    id: number;
+	    category: string;
+	    level: string;
+	    title: string;
+	    detail: string;
+	    destination: string;
+	    createdAt: string;
+	    seen: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new InboxItem(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.category = source["category"];
+	        this.level = source["level"];
+	        this.title = source["title"];
+	        this.detail = source["detail"];
+	        this.destination = source["destination"];
+	        this.createdAt = source["createdAt"];
+	        this.seen = source["seen"];
+	    }
+	}
+	export class LocalRestoreChoice {
+	    id: string;
+	    action: string;
+	    name: string;
+
+	    static createFrom(source: any = {}) {
+	        return new LocalRestoreChoice(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.action = source["action"];
+	        this.name = source["name"];
+	    }
+	}
+	export class LocalRestoreRow {
+	    id: string;
+	    name: string;
+	    hasData: boolean;
+	    conflict: boolean;
+	    canReplace: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new LocalRestoreRow(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.hasData = source["hasData"];
+	        this.conflict = source["conflict"];
+	        this.canReplace = source["canReplace"];
+	    }
+	}
+	export class LocalRestorePreview {
+	    record: localbackup.Record;
+	    token: string;
+	    rows: LocalRestoreRow[];
+	    canRestoreAll: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new LocalRestorePreview(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.record = this.convertValues(source["record"], localbackup.Record);
+	        this.token = source["token"];
+	        this.rows = this.convertValues(source["rows"], LocalRestoreRow);
+	        this.canRestoreAll = source["canRestoreAll"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+	export class MissingNode {
+	    id: string;
+	    name: string;
+	    group: string;
+	    since: string;
+	    protected: string;
+
+	    static createFrom(source: any = {}) {
+	        return new MissingNode(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.group = source["group"];
+	        this.since = source["since"];
+	        this.protected = source["protected"];
+	    }
+	}
+	export class PersonalDNS {
+	    mode: string;
+	    address: string;
+
+	    static createFrom(source: any = {}) {
+	        return new PersonalDNS(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.address = source["address"];
 	    }
 	}
 	export class ProfilePackageExportResult {
@@ -835,6 +1081,78 @@ export namespace backend {
 	        this.concurrency = source["concurrency"];
 	        this.error = source["error"];
 	    }
+	}
+	export class ProxyPolicy {
+	    profileId: string;
+	    setId: string;
+	    mode: string;
+	    preferredId: string;
+	    failover: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new ProxyPolicy(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.profileId = source["profileId"];
+	        this.setId = source["setId"];
+	        this.mode = source["mode"];
+	        this.preferredId = source["preferredId"];
+	        this.failover = source["failover"];
+	    }
+	}
+	export class ProxySet {
+	    id: string;
+	    name: string;
+	    members: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new ProxySet(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.members = source["members"];
+	    }
+	}
+	export class ProxyChoices {
+	    active: Record<string, string>;
+	    sets: ProxySet[];
+	    policies: ProxyPolicy[];
+	    missing: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new ProxyChoices(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.active = source["active"];
+	        this.sets = this.convertValues(source["sets"], ProxySet);
+	        this.policies = this.convertValues(source["policies"], ProxyPolicy);
+	        this.missing = source["missing"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class ProxyCoreDownloadInfoResult {
 	    core: string;
@@ -1026,6 +1344,8 @@ export namespace backend {
 		    return a;
 		}
 	}
+
+
 	export class ProxyTestResult {
 	    proxyId: string;
 	    ok: boolean;
@@ -1060,6 +1380,55 @@ export namespace backend {
 	        this.errorMsg = source["errorMsg"];
 	    }
 	}
+	export class RuntimeLimits {
+	    maxRunning: number;
+	    intervalMs: number;
+
+	    static createFrom(source: any = {}) {
+	        return new RuntimeLimits(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.maxRunning = source["maxRunning"];
+	        this.intervalMs = source["intervalMs"];
+	    }
+	}
+	export class QueueState {
+	    limits: RuntimeLimits;
+	    occupied: number;
+	    waiting: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new QueueState(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.limits = this.convertValues(source["limits"], RuntimeLimits);
+	        this.occupied = source["occupied"];
+	        this.waiting = source["waiting"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
 	export class SnapshotInfo {
 	    snapshotId: string;
 	    profileId: string;
@@ -1080,6 +1449,52 @@ export namespace backend {
 	        this.sizeMB = source["sizeMB"];
 	        this.createdAt = source["createdAt"];
 	        this.filePath = source["filePath"];
+	    }
+	}
+	export class SubscriptionRefresh {
+	    updated: number;
+	    retained: number;
+	    added: number;
+	    notImported: number;
+
+	    static createFrom(source: any = {}) {
+	        return new SubscriptionRefresh(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.updated = source["updated"];
+	        this.retained = source["retained"];
+	        this.added = source["added"];
+	        this.notImported = source["notImported"];
+	    }
+	}
+	export class UpdateStatus {
+	    port: number;
+	    current: string;
+	    latest: string;
+	    available: boolean;
+	    supported: boolean;
+	    checkOnStart: boolean;
+	    checked: string;
+	    page: string;
+	    size: number;
+
+	    static createFrom(source: any = {}) {
+	        return new UpdateStatus(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.port = source["port"];
+	        this.current = source["current"];
+	        this.latest = source["latest"];
+	        this.available = source["available"];
+	        this.supported = source["supported"];
+	        this.checkOnStart = source["checkOnStart"];
+	        this.checked = source["checked"];
+	        this.page = source["page"];
+	        this.size = source["size"];
 	    }
 	}
 
@@ -1332,6 +1747,24 @@ export namespace browser {
 	        this.storeUrl = source["storeUrl"];
 	        this.installable = source["installable"];
 	        this.message = source["message"];
+	    }
+	}
+	export class ExtensionScope {
+	    extensionId: string;
+	    mode: string;
+	    profiles: string[];
+	    assigned: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new ExtensionScope(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.extensionId = source["extensionId"];
+	        this.mode = source["mode"];
+	        this.profiles = source["profiles"];
+	        this.assigned = source["assigned"];
 	    }
 	}
 	export class Group {
@@ -1792,6 +2225,92 @@ export namespace config {
 
 }
 
+export namespace gateway {
+
+	export class Rule {
+	    id: string;
+	    name: string;
+	    enabled: boolean;
+	    matchType: string;
+	    pattern: string;
+	    action: string;
+
+	    static createFrom(source: any = {}) {
+	        return new Rule(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.enabled = source["enabled"];
+	        this.matchType = source["matchType"];
+	        this.pattern = source["pattern"];
+	        this.action = source["action"];
+	    }
+	}
+	export class RoutingConfig {
+	    mode: string;
+	    rules: Rule[];
+
+	    static createFrom(source: any = {}) {
+	        return new RoutingConfig(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.rules = this.convertValues(source["rules"], Rule);
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+	export class Status {
+	    profileId: string;
+	    proxyUrl: string;
+	    currentRouteId: string;
+	    mode: string;
+	    activeConnections: number;
+	    drainingConnections: number;
+	    browserPid: number;
+	    browserDebugPort: number;
+
+	    static createFrom(source: any = {}) {
+	        return new Status(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.profileId = source["profileId"];
+	        this.proxyUrl = source["proxyUrl"];
+	        this.currentRouteId = source["currentRouteId"];
+	        this.mode = source["mode"];
+	        this.activeConnections = source["activeConnections"];
+	        this.drainingConnections = source["drainingConnections"];
+	        this.browserPid = source["browserPid"];
+	        this.browserDebugPort = source["browserDebugPort"];
+	    }
+	}
+
+}
+
 export namespace launchcode {
 
 	export class LaunchRequestParams {
@@ -1812,6 +2331,39 @@ export namespace launchcode {
 	        this.skipDefaultStartUrls = source["skipDefaultStartUrls"];
 	        this.proxyId = source["proxyId"];
 	        this.proxyConfig = source["proxyConfig"];
+	    }
+	}
+
+}
+
+export namespace localbackup {
+
+	export class Record {
+	    id: string;
+	    kind: string;
+	    createdAt: string;
+	    automatic: boolean;
+	    appVersion: string;
+	    count: number;
+	    files: number;
+	    size: number;
+	    name: string;
+
+	    static createFrom(source: any = {}) {
+	        return new Record(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.kind = source["kind"];
+	        this.createdAt = source["createdAt"];
+	        this.automatic = source["automatic"];
+	        this.appVersion = source["appVersion"];
+	        this.count = source["count"];
+	        this.files = source["files"];
+	        this.size = source["size"];
+	        this.name = source["name"];
 	    }
 	}
 

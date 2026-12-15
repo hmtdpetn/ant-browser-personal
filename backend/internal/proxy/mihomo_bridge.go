@@ -81,7 +81,8 @@ func (m *ClashManager) ensureNodeBridge(proxyConfig string, proxies []config.Bro
 		return "direct://", "", nil
 	}
 
-	key := computeNodeKey(src + "\x00mihomo")
+	rawDNS := dnsServersForDiagnostic(proxies, proxyId)
+	key := dnsNodeKey(src+"\x00mihomo", rawDNS)
 	unlock := m.lockLaunchForKey(key)
 	defer unlock()
 
@@ -106,7 +107,7 @@ func (m *ClashManager) ensureNodeBridge(proxyConfig string, proxies []config.Bro
 	if err != nil {
 		return "", "", err
 	}
-	cfgPath, err := m.buildMihomoNodeConfig(key, node, port, controllerPort)
+	cfgPath, err := m.buildMihomoNodeConfig(key, node, port, controllerPort, rawDNS)
 	if err != nil {
 		return "", "", err
 	}
@@ -204,7 +205,8 @@ func (m *ClashManager) TestNodeDelay(proxyId string, proxies []config.BrowserPro
 	if _, err := m.EnsureNodeBridge(src, proxies, proxyId); err != nil {
 		return TestResult{ProxyId: proxyId, Ok: false, Engine: "mihomo", Error: err.Error()}
 	}
-	key := computeNodeKey(src + "\x00mihomo")
+	rawDNS := dnsServersForDiagnostic(proxies, proxyId)
+	key := dnsNodeKey(src+"\x00mihomo", rawDNS)
 	m.mu.Lock()
 	bridge := m.NodeBridges[key]
 	m.mu.Unlock()
@@ -314,7 +316,7 @@ func (m *ClashManager) lockLaunchForKey(key string) func() {
 	}
 }
 
-func (m *ClashManager) buildMihomoNodeConfig(key string, node map[string]interface{}, port int, controllerPort int) (string, error) {
+func (m *ClashManager) buildMihomoNodeConfig(key string, node map[string]interface{}, port int, controllerPort int, rawDNS string) (string, error) {
 	baseDir := m.resolveMihomoWorkdir(key)
 	if err := os.MkdirAll(baseDir, 0o755); err != nil {
 		return "", err
@@ -342,6 +344,9 @@ func (m *ClashManager) buildMihomoNodeConfig(key string, node map[string]interfa
 			},
 		},
 		"rules": []interface{}{"MATCH,proxy-out"},
+	}
+	if servers := bridgeResolvers(rawDNS); len(servers) > 0 {
+		payload["dns"] = map[string]any{"enable": true, "nameserver": servers, "proxy-server-nameserver": servers, "enhanced-mode": "redir-host", "ipv6": true}
 	}
 	cfgPath := filepath.Join(baseDir, "mihomo-config.yaml")
 	data, err := yaml.Marshal(payload)

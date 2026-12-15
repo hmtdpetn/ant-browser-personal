@@ -471,7 +471,7 @@ export function ExtensionManagementPage() {
       <ExtensionProfileLimitModal
         open={!!limitExtension}
         extension={limitExtension}
-        allExtensions={items}
+        onSaved={() => void refresh()}
         onClose={() => setLimitExtension(null)}
       />
 

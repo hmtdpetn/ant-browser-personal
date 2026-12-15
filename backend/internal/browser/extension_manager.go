@@ -269,7 +269,10 @@ func (m *Manager) EnabledExtensionDirsForProfile(profileID string) []string {
 		return nil
 	}
 	settings, err := m.ExtensionDAO.GetProfileSettings(profileID)
-	if err != nil || !settings.Configured {
+	if err != nil {
+		return nil
+	}
+	if _, sqlite := m.ExtensionDAO.(*SQLiteExtensionDAO); !sqlite && !settings.Configured {
 		return m.EnabledExtensionDirs()
 	}
 	items, err := m.ExtensionDAO.ListByIDs(settings.ExtensionIDs)

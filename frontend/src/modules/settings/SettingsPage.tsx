@@ -5,7 +5,6 @@ import {
   fetchSettings,
   saveSettings,
   resetSettings,
-  initializeSystemData,
   exportSystemConfig,
   importSystemConfig,
   fetchAutomationState,
@@ -46,7 +45,7 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false)
   const [hasChanges, setHasChanges] = useState(false)
   const [importModalOpen, setImportModalOpen] = useState(false)
-  const [actionLoading, setActionLoading] = useState<'none' | 'init' | 'export' | 'import-reset' | 'import-merge'>('none')
+  const [actionLoading, setActionLoading] = useState<'none' | 'export' | 'import-merge'>('none')
   const [exportProgress, setExportProgress] = useState<BackupExportProgress | null>(null)
   const [importProgress, setImportProgress] = useState<BackupExportProgress | null>(null)
   const [exportLogs, setExportLogs] = useState<BackupExportLogItem[]>([])
@@ -272,25 +271,6 @@ export function SettingsPage() {
     }
   }
 
-  const handleInitializeSystem = async () => {
-    if (!confirm('初始化会清空当前数据并恢复默认状态，是否继续？')) {
-      return
-    }
-    setActionLoading('init')
-    try {
-      const res = await initializeSystemData()
-      if (res.cancelled) {
-        toast.info('已取消初始化')
-        return
-      }
-      toast.success(res.message || '初始化完成')
-    } catch (error: any) {
-      toast.error(error?.message || '初始化失败')
-    } finally {
-      setActionLoading('none')
-    }
-  }
-
   const handleExportSystem = async () => {
     setActionLoading('export')
     setExportLogs([])
@@ -325,15 +305,15 @@ export function SettingsPage() {
     }
   }
 
-  const handleImportSystem = async (resetFirst: boolean) => {
-    setActionLoading(resetFirst ? 'import-reset' : 'import-merge')
+  const handleImportSystem = async () => {
+    setActionLoading('import-merge')
     setImportProgress({
       phase: 'starting',
       progress: 0,
-      message: resetFirst ? '等待选择 ZIP 配置（先初始化后加载）...' : '等待选择 ZIP 配置（判重合并）...',
+      message: '等待选择 ZIP 配置（判重合并）...',
     })
     try {
-      const res = await importSystemConfig(resetFirst)
+      const res = await importSystemConfig(false)
       if (res.cancelled) {
         setImportProgress(null)
         toast.info('已取消加载')
@@ -453,7 +433,6 @@ export function SettingsPage() {
         exportProgress={exportProgress}
         exportLogs={exportLogs}
         exportLogsRef={exportLogsRef}
-        onInitialize={() => { void handleInitializeSystem() }}
         onExport={() => { void handleExportSystem() }}
         onOpenImport={() => {
           setImportProgress(null)
@@ -469,7 +448,7 @@ export function SettingsPage() {
           setImportModalOpen(false)
           setImportProgress(null)
         }}
-        onImport={(resetFirst) => { void handleImportSystem(resetFirst) }}
+        onImport={() => { void handleImportSystem() }}
       />
 
     </div>

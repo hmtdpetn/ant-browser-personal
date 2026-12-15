@@ -108,12 +108,10 @@ func (m *Manager) copyProfile(profileId string, newName string, fingerprintResol
 		UpdatedAt:          nowText,
 	}
 
-	m.Profiles[newId] = profile
-	log.Info("实例复制成功", logger.F("src_id", profileId), logger.F("new_id", newId), logger.F("new_name", profileName))
-
-	if err := m.SaveProfiles(); err != nil {
+	if err := m.addProfile(profile); err != nil {
 		return nil, err
 	}
+	log.Info("实例复制成功", logger.F("src_id", profileId), logger.F("new_id", newId), logger.F("new_name", profileName))
 
 	m.ensureProfileLaunchCode(profile)
 	return profile, nil

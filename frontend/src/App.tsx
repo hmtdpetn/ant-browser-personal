@@ -32,26 +32,15 @@ function useWailsNotifications() {
     const runtime = (window as any).runtime;
     if (!runtime?.EventsOn) return;
 
-    const offCrashed = runtime.EventsOn(
-      "browser:instance:crashed",
-      (data: { profileId: string; profileName: string; error: string }) => {
-        addNotification({
-          type: "error",
-          title: "实例异常退出",
-          message: `「${data.profileName || data.profileId}」意外崩溃：${data.error}`,
-        });
-      },
-    );
-
     const offBridgeFailed = runtime.EventsOn(
       "proxy:bridge:failed",
       (data: { profileId: string; profileName: string; error: string }) => {
         addNotification({
           type: "warning",
-          title: "代理已降级直连",
+          title: "代理连接失败",
           message: `「${data.profileName || data.profileId}」${data.error}`,
         });
-        toast.warning(`「${data.profileName || data.profileId}」代理桥接失败，已直连启动`, 6000);
+        toast.warning(`「${data.profileName || data.profileId}」代理桥接失败，请检查当前节点`, 6000);
       },
     );
 
@@ -67,7 +56,6 @@ function useWailsNotifications() {
     );
 
     return () => {
-      offCrashed?.();
       offBridgeFailed?.();
       offBridgeDied?.();
     };

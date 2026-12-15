@@ -1,3 +1,4 @@
+import { useChoices } from '../../personal/api'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -98,14 +99,16 @@ function ProxyInlineActions({
       }
     : null
   const displayResult = speedResult || historyResult
-  const canTest = !!profile.proxyId || !!profile.proxyConfig.trim()
+  const testID = proxy ? proxy.proxyId : profile.proxyId
+  const canTest = !!testID || (!proxy && !!profile.proxyConfig.trim())
+  useEffect(()=>setSpeedResult(null),[testID])
 
   const handleTest = async () => {
     if (testing || !canTest) return
     setTesting(true)
     try {
-      const result = profile.proxyId
-        ? await browserProxyTestSpeed(profile.proxyId)
+      const result = testID
+        ? await browserProxyTestSpeed(testID)
         : await testProxyConnectivity(profile.profileId, profile.proxyConfig)
       setSpeedResult(result)
     } catch (error: any) {
@@ -430,6 +433,19 @@ export function BrowserProfilesPanel({
   onDelete,
   emptyMessage = '暂无数据',
 }: BrowserProfilesPanelProps) {
+  const choices=useChoices()
+  const routeKey=profiles.filter(p=>p.running).map(p=>p.profileId).join(',')
+  useEffect(()=>{if(choices.policies.length)void choices.reload()},[routeKey,choices.policies.length,choices.reload])
+  const visibleNode=(profile:BrowserProfile)=>{
+    const policy=choices.policies.find(p=>p.profileId===profile.profileId)
+    const fixed=proxies.find(n=>n.proxyId===profile.proxyId)
+    if(!policy)return fixed
+    const set=choices.sets.find(s=>s.id===policy.setId)
+    const route=choices.active?.[profile.profileId]
+    const node=proxies.find(n=>n.proxyId===(route || policy.preferredId))
+    const name=(route?'当前':'策略')+' · '+(node?.proxyName || set?.name || '虚拟组')
+    return { ...(node||fixed||{}), proxyId:node?.proxyId || '',proxyName:name,proxyConfig:node?.proxyConfig||'' } as BrowserProxy
+  }
   const allSelected = profiles.length > 0 && selectedIds.size === profiles.length
   const partiallySelected = selectedIds.size > 0 && selectedIds.size < profiles.length
   const [openMoreProfileId, setOpenMoreProfileId] = useState<string | null>(null)
@@ -514,8 +530,8 @@ export function BrowserProfilesPanel({
       width: 180,
       minWidth: 104,
       maxWidth: 320,
-      render: (value, record) => {
-        const proxy = proxies.find(item => item.proxyId === value)
+      render: (_, record) => {
+        const proxy = visibleNode(record)
         const isBusy = isProfileBusy(record.profileId)
         return <ProxyInlineActions profile={record} proxy={proxy} isBusy={isBusy} onOpenProxyPicker={onOpenProxyPicker} />
       },
@@ -609,7 +625,7 @@ export function BrowserProfilesPanel({
               <div key={profile.profileId} className="min-w-[360px] max-w-[560px] flex-[1_1_440px]">
                 <BrowserProfileCard
                   profile={profile}
-                  proxy={proxies.find(item => item.proxyId === profile.proxyId)}
+                  proxy={visibleNode(profile)}
                   isSelected={selectedIds.has(profile.profileId)}
                   status={getProfileStatus(profile)}
                   coreLabel={resolveProfileCore(profile)?.coreName || getProfileCoreLabel(profile)}

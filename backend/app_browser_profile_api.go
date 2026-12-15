@@ -89,6 +89,8 @@ func (a *App) BrowserProfileCreate(input BrowserProfileInput) (*BrowserProfile, 
 }
 
 func (a *App) BrowserProfileUpdate(profileId string, input BrowserProfileInput) (*BrowserProfile, error) {
+	a.personal.routes.Lock()
+	defer a.personal.routes.Unlock()
 	current := a.profileForGatewayUpdate(profileId)
 	if current == nil {
 		return nil, fmt.Errorf("profile not found")
@@ -106,10 +108,16 @@ func (a *App) BrowserProfileUpdate(profileId string, input BrowserProfileInput) 
 	if err != nil && switched {
 		_, _ = a.switchProfileGateway(profileId, current.ProxyId, current.ProxyConfig, false)
 	}
+	if err == nil && proxyChanged {
+		a.rememberManagedRoute(profileId, "")
+		a.emitProxyChoices()
+	}
 	return updated, err
 }
 
 func (a *App) BrowserProfileSwitchProxy(profileId string, proxyId string, proxyConfig string, force bool) (*BrowserProxySwitchResult, error) {
+	a.personal.routes.Lock()
+	defer a.personal.routes.Unlock()
 	current := a.profileForGatewayUpdate(profileId)
 	if current == nil {
 		return nil, fmt.Errorf("profile not found")
@@ -125,19 +133,25 @@ func (a *App) BrowserProfileSwitchProxy(profileId string, proxyId string, proxyC
 			return nil, fmt.Errorf("热切换失败，原代理保持不变：%w", err)
 		}
 	}
-	updated, err := a.browserMgr.Update(profileId, browserProfileInputWithProxy(current, resolvedID, resolvedConfig))
+	updated, err := a.browserMgr.UpdateWithProxyChoice(profileId, browserProfileInputWithProxy(current, resolvedID, resolvedConfig), true)
 	if err != nil {
 		if current.Running {
 			_, _ = a.switchProfileGateway(profileId, current.ProxyId, current.ProxyConfig, false)
 		}
 		return nil, err
 	}
+	a.rememberManagedRoute(profileId, "")
+	a.emitProxyChoices()
 	return &BrowserProxySwitchResult{Profile: updated, Gateway: status, AppliedLive: current.Running}, nil
 }
 
 func (a *App) BrowserProfileDelete(profileId string) error {
+	a.reconcileProfileRuntimeFromGateway()
+	if err := a.browserMgr.Delete(profileId); err != nil {
+		return err
+	}
 	a.stopProfileGateway(profileId)
-	return a.browserMgr.Delete(profileId)
+	return nil
 }
 
 func (a *App) BrowserProxyRoutingGet(profileId string) ProxyRoutingConfig {
@@ -221,8 +235,24 @@ func (a *App) BrowserProfileCopyWithOptions(profileId string, newName string, op
 	return a.browserMgr.CopyWithOptions(profileId, newName, options)
 }
 
-// migrateToSQLite 一次性迁移：若 SQLite 表为空则从旧文件导入数据，或初始化默认数据
-// 迁移顺序：cores → proxies → profiles → bookmarks
+// Legacy entries must not be reintroduced when all instances are in trash.
+func (a *App) emptyProfileStore() bool {
+	if a.db != nil {
+		var n int
+		return a.db.GetConn().QueryRow("SELECT count(*) FROM browser_profiles").Scan(&n) == nil && n == 0
+	}
+	if a.browserMgr == nil || a.browserMgr.ProfileDAO == nil {
+		return false
+	}
+	all, err := a.browserMgr.ProfileDAO.List()
+	if err != nil || len(all) != 0 {
+		return false
+	}
+	deleted, err := a.browserMgr.ProfileDAO.ListDeleted()
+	return err == nil && len(deleted) == 0
+}
+
+// migrateToSQLite 在空表中按内核、代理、实例、书签的顺序导入旧配置。
 func (a *App) migrateToSQLite() {
 	log := logger.New("Migration")
 
@@ -261,7 +291,7 @@ func (a *App) migrateToSQLite() {
 		}
 	}
 
-	if profiles, err := a.browserMgr.ProfileDAO.List(); err == nil && len(profiles) == 0 {
+	if a.emptyProfileStore() {
 		if len(a.config.Browser.Profiles) > 0 {
 			for _, pc := range a.config.Browser.Profiles {
 				coreId := strings.TrimSpace(pc.CoreId)

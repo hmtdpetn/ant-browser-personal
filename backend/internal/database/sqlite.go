@@ -11,6 +11,7 @@ import (
 // DB 数据库连接
 type DB struct {
 	conn *sql.DB
+	path string
 }
 
 // migration 单个版本迁移
@@ -266,6 +267,18 @@ var migrations = []migration{
 			)`,
 		},
 	},
+	{
+		version: 18,
+		desc:    "个人版 2.4 本地维护、通知、代理收藏及插件范围",
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS personal_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+			`CREATE TABLE IF NOT EXISTS personal_proxy_sets (id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, members TEXT NOT NULL, cursor_id TEXT NOT NULL DEFAULT '')`,
+			`CREATE TABLE IF NOT EXISTS personal_proxy_policy (profile_id TEXT PRIMARY KEY, set_id TEXT NOT NULL, mode TEXT NOT NULL, preferred_id TEXT NOT NULL DEFAULT '', failover INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(set_id) REFERENCES personal_proxy_sets(id) ON DELETE RESTRICT, FOREIGN KEY(profile_id) REFERENCES browser_profiles(profile_id) ON DELETE CASCADE)`,
+			`CREATE TABLE IF NOT EXISTS personal_missing_proxies (proxy_id TEXT PRIMARY KEY, source_id TEXT NOT NULL, missing_since TEXT NOT NULL)`,
+			`CREATE TABLE IF NOT EXISTS personal_extension_scopes (extension_id TEXT PRIMARY KEY, mode TEXT NOT NULL, profiles TEXT NOT NULL, FOREIGN KEY(extension_id) REFERENCES browser_extensions(extension_id) ON DELETE CASCADE)`,
+			`CREATE TABLE IF NOT EXISTS personal_notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL, level TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL, destination TEXT NOT NULL, created_at TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0)`,
+		},
+	},
 	// ── 新版本在此追加，格式：
 	// {
 	//     version: 4,
@@ -283,6 +296,12 @@ func NewDB(dbPath string) (*DB, error) {
 		return nil, fmt.Errorf("打开数据库失败: %w", err)
 	}
 
+	ok := false
+	defer func() {
+		if !ok {
+			_ = conn.Close()
+		}
+	}()
 	conn.SetMaxOpenConns(1)
 	conn.SetMaxIdleConns(1)
 
@@ -299,7 +318,8 @@ func NewDB(dbPath string) (*DB, error) {
 		return nil, fmt.Errorf("开启外键约束失败: %w", err)
 	}
 
-	return &DB{conn: conn}, nil
+	ok = true
+	return &DB{conn: conn, path: dbPath}, nil
 }
 
 // GetConn 获取数据库连接
@@ -315,39 +335,9 @@ func (db *DB) Close() error {
 	return nil
 }
 
-// Migrate 执行版本化迁移
-// 原理：维护 schema_migrations 表记录已执行版本，每次启动只执行未执行的版本
+// Migrate is also used by the recovery CLI. A failed upgrade never creates a replacement database.
 func (db *DB) Migrate() error {
-	// 确保版本记录表存在
-	if _, err := db.conn.Exec(`
-		CREATE TABLE IF NOT EXISTS schema_migrations (
-			version    INTEGER PRIMARY KEY,
-			desc       TEXT NOT NULL DEFAULT '',
-			applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-		)`); err != nil {
-		return fmt.Errorf("创建 schema_migrations 表失败: %w", err)
-	}
-
-	// 查询已执行的最大版本号
-	var currentVersion int
-	row := db.conn.QueryRow(`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`)
-	if err := row.Scan(&currentVersion); err != nil {
-		return fmt.Errorf("查询当前 schema 版本失败: %w", err)
-	}
-
-	// 按版本顺序执行未执行的迁移
-	for _, m := range migrations {
-		if m.version <= currentVersion {
-			continue // 已执行，跳过
-		}
-
-		// 每个版本在事务内执行，保证原子性
-		if err := db.applyMigration(m); err != nil {
-			return fmt.Errorf("迁移版本 %d (%s) 失败: %w", m.version, m.desc, err)
-		}
-	}
-
-	return nil
+	return db.MigrateWithBackup("")
 }
 
 // applyMigration 在事务内执行单个版本的所有语句，并记录版本号
@@ -357,7 +347,13 @@ func (db *DB) applyMigration(m migration) error {
 		return fmt.Errorf("开启事务失败: %w", err)
 	}
 	defer tx.Rollback()
+	if err := migrateIn(tx, m); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
+func migrateIn(tx *sql.Tx, m migration) error {
 	for _, stmt := range m.stmts {
 		if _, err := tx.Exec(stmt); err != nil {
 			// ALTER TABLE 添加已存在列时忽略（兼容从旧版本直接升级的情况）
@@ -376,7 +372,7 @@ func (db *DB) applyMigration(m migration) error {
 		return fmt.Errorf("记录迁移版本失败: %w", err)
 	}
 
-	return tx.Commit()
+	return nil
 }
 
 // isColumnExistsError 检查是否是列已存在的错误（SQLite 错误信息）
@@ -385,7 +381,7 @@ func isColumnExistsError(err error) bool {
 		return false
 	}
 	s := err.Error()
-	return strings.Contains(s, "duplicate column") || strings.Contains(s, "already exists")
+	return strings.Contains(s, "duplicate column name:")
 }
 
 // truncate 截断字符串用于日志展示

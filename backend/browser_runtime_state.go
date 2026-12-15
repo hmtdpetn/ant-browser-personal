@@ -88,6 +88,7 @@ func (a *App) markProfileRunningLocked(profileId string, profile *BrowserProfile
 	if profile == nil {
 		return
 	}
+	a.personal.gate.setRunning(profileId, true)
 	profile.Running = true
 	profile.DebugPort = debugPort
 	profile.DebugReady = debugReady

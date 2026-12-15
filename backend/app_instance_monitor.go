@@ -62,7 +62,14 @@ func (a *App) waitBrowserProcess(profileId string, monitor *browserProcessMonito
 	profile, exists = a.browserMgr.Profiles[profileId]
 	wasRunning = exists && profile.Running
 	if exists {
+		if debugPort != 0 && profile.DebugPort != 0 && profile.DebugPort != debugPort {
+			a.browserMgr.Mutex.Unlock()
+			return
+		}
 		profileName = profile.ProfileName
+		if wasRunning && err != nil {
+			profile.LastError = fmt.Sprintf("实例运行异常退出：%s", err.Error())
+		}
 		a.markProfileStoppedLocked(profileId, profile)
 	}
 	a.browserMgr.Mutex.Unlock()
@@ -73,9 +80,7 @@ func (a *App) waitBrowserProcess(profileId string, monitor *browserProcessMonito
 	}
 
 	if wasRunning && err != nil {
-		if exists && profile != nil {
-			profile.LastError = fmt.Sprintf("实例运行异常退出：%s", err.Error())
-		}
+		a.notify("browser", "error", "浏览器意外退出", profileName, "/browser/list")
 		log.Error("浏览器进程异常退出", logger.F("profile_id", profileId), logger.F("profile_name", profileName), logger.F("error", err))
 		runtime.EventsEmit(a.ctx, "browser:instance:crashed", map[string]interface{}{
 			"profileId":   profileId,

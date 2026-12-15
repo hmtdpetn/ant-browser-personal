@@ -68,11 +68,11 @@ func (m *Manager) Create(input ProfileInput) (*Profile, error) {
 			logger.F("proxy_id", strings.TrimSpace(input.ProxyId)),
 		)
 	}
-	m.Profiles[profileId] = profile
-	log.Info("浏览器配置创建", logger.F("profile_id", profileId), logger.F("profile_name", input.ProfileName))
-	if err := m.SaveProfiles(); err != nil {
+	if err := m.addProfile(profile); err != nil {
 		return nil, err
 	}
+	log.Info("浏览器配置创建", logger.F("profile_id", profileId), logger.F("profile_name", input.ProfileName))
+
 	m.ensureProfileLaunchCode(profile)
 	return profile, nil
 }

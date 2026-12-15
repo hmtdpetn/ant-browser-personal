@@ -117,7 +117,7 @@ func buildMihomoDiagnostic(src string, manager *ClashManager, result *ProxyBuild
 		return
 	}
 	result.Ok = true
-	result.NodeKey = computeNodeKey(src + "\x00mihomo")
+	result.NodeKey = dnsNodeKey(src+"\x00mihomo", result.DnsServers)
 	result.Outbound = sanitizeDiagnosticMap(node)
 	if manager != nil {
 		workDir := manager.resolveMihomoWorkdir(result.NodeKey)
@@ -134,7 +134,7 @@ func buildSingBoxDiagnostic(src string, manager *SingBoxManager, result *ProxyBu
 		return
 	}
 	result.Ok = true
-	result.NodeKey = computeNodeKey(src)
+	result.NodeKey = dnsNodeKey(src, result.DnsServers)
 	result.Outbound = sanitizeDiagnosticMap(outbound)
 	if manager != nil {
 		workDir := manager.resolveWorkdir(result.NodeKey)

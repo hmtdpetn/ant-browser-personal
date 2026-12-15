@@ -22,6 +22,7 @@ const (
 
 // App 应用结构体
 type App struct {
+	personal       personalState
 	ctx            context.Context
 	config         *config.Config
 	db             *database.DB

@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState, useCallback } from 'react'
 import { FolderOpen } from 'lucide-react'
+import { CoreCapabilities } from '../../personal/CoreCapabilities'
 import { Badge, Button, Card, ConfirmModal, Table, toast } from '../../../shared/components'
 import type { TableColumn } from '../../../shared/components/Table'
 import type { BrowserCore, BrowserCoreInput, BrowserCoreValidateResult, BrowserSettings, BrowserCoreExtended, BrowserProxy } from '../types'
@@ -483,6 +484,7 @@ export function CoreManagementPage() {
           <p className="text-sm text-[var(--color-text-muted)] mt-1">管理 Chrome 内核版本和全局设置</p>
         </div>
         <div className="flex gap-2">
+          <CoreCapabilities cores={cores} defaults={settings.defaultFingerprintArgs} />
           <Button size="sm" variant="secondary" onClick={handleOpenDownload}>下载内核</Button>
           <Button size="sm" variant="secondary" onClick={handleImportLocal} loading={importing}>导入本地</Button>
           <Button size="sm" variant="secondary" onClick={handleScan} loading={scanning}>扫描内核</Button>

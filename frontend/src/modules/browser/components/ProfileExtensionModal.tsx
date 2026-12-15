@@ -84,7 +84,7 @@ export function ProfileExtensionModal({ open, profile, onClose }: ProfileExtensi
 
         {!configured ? (
           <div className="rounded-xl border border-dashed border-[var(--color-border-default)] bg-[var(--color-bg-muted)] px-4 py-5 text-sm text-[var(--color-text-muted)]">
-            当前实例继承全局已启用插件。打开单独配置后，只加载下方勾选的插件。
+            当前按插件适用范围加载。单独配置只修改本实例，停用的插件不会加载，重启实例后生效。
           </div>
         ) : null}
 

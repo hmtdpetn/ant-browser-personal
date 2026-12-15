@@ -328,6 +328,14 @@ func (a *App) importProfilePackageFromPath(zipPath string) (ProfilePackageImport
 		committedDirs = append(committedDirs, item.FinalDir)
 	}
 	a.browserMgr.Mutex.Lock()
+	batch := make([]*browser.Profile, 0, len(prepared))
+	for i := range prepared {
+		batch = append(batch, &prepared[i].Profile)
+	}
+	if err := a.browserMgr.PersistChanges(batch); err != nil {
+		a.browserMgr.Mutex.Unlock()
+		return ProfilePackageImportResult{}, err
+	}
 	for i := range prepared {
 		profile := &prepared[i].Profile
 		a.browserMgr.Profiles[profile.ProfileId] = profile
@@ -339,9 +347,6 @@ func (a *App) importProfilePackageFromPath(zipPath string) (ProfilePackageImport
 		}
 	}
 	a.browserMgr.Mutex.Unlock()
-	if err := a.browserMgr.SaveProfiles(); err != nil {
-		return ProfilePackageImportResult{}, err
-	}
 	committed = true
 
 	return ProfilePackageImportResult{
